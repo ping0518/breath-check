@@ -2230,7 +2230,7 @@ function capChecks(P,fr,view,W,H){
   const chest=lerp(S,Hm,0.5), off=(chest.y-H/2)/H;
   const sj=getSubject(), cmPerPx = sj.torsoCm? sj.torsoCm/L : sj.height? sj.height*0.30/L : null;
   const dcm = cmPerPx? Math.round(Math.abs(chest.y-H/2)*cmPerPx) : null;
-  add('鏡頭對準下胸（胸骨最下端）', Math.abs(off)<0.06, off<0 ? `鏡頭太低：腳架升高${dcm?'約 '+dcm+' cm':''}` : `鏡頭太高：腳架降低${dcm?'約 '+dcm+' cm':''}`);
+  add('鏡頭對準下胸', Math.abs(off)<0.06, off<0 ? `鏡頭太低：腳架升高${dcm?'約 '+dcm+' cm':''}` : `鏡頭太高：腳架降低${dcm?'約 '+dcm+' cm':''}`);
   if(orient.ok && !orient.flat && performance.now()-orient.t<2000){
     const lvl=Math.abs(orient.pitch)<3 && Math.abs(orient.roll)<3;
     add(`手機水平（俯仰 ${fmt(orient.pitch,0)}°、左右 ${fmt(orient.roll,0)}°）`, lvl, Math.abs(orient.pitch)>=3? (orient.pitch>0?'手機往上仰：請調正':'手機往下俯：請調正') : '手機左右歪斜：請調正');
@@ -2658,7 +2658,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       if(r.page==='prep'){
         h=top+`<h2 class="rec-title">先把手機和椅子擺好</h2>${PREP_FIG}`+chk([
           ['手機直放在腳架上，鏡頭對著你的<b>側面</b>，離椅子約<b>兩大步</b>（1.2 公尺）',''],
-          ['鏡頭高度對準你的<b>下胸</b>：坐好時<b>胸骨最下端</b>，也就是心窩正上方、兩側肋骨在胸前會合的地方',''],
+          ['鏡頭高度對準你的<b>下胸</b>：<b>劍突</b>（胸骨最下端，心窩正上方）到<b>最下面肋骨邊緣</b>（手沿胸口兩側往下摸到的肋骨下緣）之間；相機會再提示升高或降低',''],
           ['坐<b>沒有椅背、沒有扶手</b>的椅子，雙手<b>垂在身體兩側</b>；穿<b>貼身、素色</b>上衣',''],
         ])+`<div class="rec-act"><button class="btn primary big" id="recNext" disabled>開始，之後全程聽語音</button><button class="linkbtn" id="selfWhy" type="button">為什麼這樣擺</button></div>`;
       } else if(r.page==='rest'){
@@ -2675,7 +2675,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       const boxes=[...el.querySelectorAll('.rec-list input[type=checkbox]')], nb=$('#recNext');
       if(nb && boxes.length){ const upd=()=>{ nb.disabled=!boxes.every(b=>b.checked); }; boxes.forEach(b=>b.onchange=upd); upd(); }
       if(nb) nb.onclick=async()=>{ nb.disabled=true; nb.textContent='準備中…'; await this.selfUnlock(); r.page='rest'; this.recRender(); };
-      const why=$('#selfWhy'); if(why) why.onclick=()=>showInfo('為什麼這樣擺',`<ul><li>坐著量比站著準，站著身體會微微晃動（Romano et al., 2021）。</li><li>距離約 1.2 公尺：坐姿相機量呼吸的研究用這個距離（Massaroni et al., 2019）。</li><li>寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）。</li><li>手放在大腿上，前臂會擋住肚子，量不到（本專題預錄試測）。</li><li>鏡頭對準下胸，胸口和肚子在畫面裡才不會變形；相機會再自動檢查高度（本專題規定）。</li></ul>`);
+      const why=$('#selfWhy'); if(why) why.onclick=()=>showInfo('為什麼這樣擺',`<ul><li>坐著量比站著準，站著身體會微微晃動（Romano et al., 2021）。</li><li>距離約 1.2 公尺：坐姿相機量呼吸的研究用這個距離（Massaroni et al., 2019）。</li><li>寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）。</li><li>手放在大腿上，前臂會擋住肚子，量不到（本專題預錄試測）。</li><li><b>下胸</b>是劍突到最下面肋骨邊緣之間的一段，這是實驗室把胸壁分成上胸、下胸、肚子三區的方法（Ferrigno et al., 1994；嶺榮娟，2011）。鏡頭對準這一段，胸口和肚子在畫面裡才不會變形；相機會再自動檢查高度（本專題規定）。</li></ul>`);
       const q=$('#selfQuit'); if(q) q.onclick=()=>this.selfQuit();
       if(r.page==='rest'){ const sec=r.redo?60:r.first?120:60, end=Date.now()+sec*1000, said={};
         say(r.redo?'這一段畫面不清楚，休息一分鐘後重錄。請身體不要動，雙手垂在兩側。':r.first?'請走到椅子坐好，安靜放鬆兩分鐘。時間到會自動開始錄影。':'這一段完成了，休息一分鐘。下一段是'+CSHORT[r.cond]+(r.cond==='slow'?'，請跟著聲音，高音吸氣，低音吐氣。':r.cond==='fast'?'，速度比較快，請跟著聲音，高音吸氣，低音吐氣。':'。'));
@@ -2720,7 +2720,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
         ['受測者穿<b>貼身、素色</b>上衣','寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）','noimu'],
         ['受測者<b>側坐</b>，右肩朝向鏡頭；椅高調到<b>大腿與地面平行、雙腳平踩</b>','坐姿量呼吸頻率比站姿準，站著身體會微微晃動（Romano et al., 2021）'],
         ['受測者<b>坐直、背不靠任何東西</b>，屁股坐在椅面中間，三段錄影都維持同一個坐姿','姿勢會改變胸口和肚子各動多少（Verschakelen &amp; Demedts, 1995），所以全程固定（本專題規定）'],
-        ['鏡頭高度對準受測者的<b>下胸</b>：胸骨最下端，也就是心窩正上方、兩側肋骨在胸前會合的地方（約在肩膀和髖部的正中間）','本專題規定；錄影時系統會再自動檢查'],
+        ['鏡頭高度對準受測者的<b>下胸</b>：<b>劍突</b>（胸骨最下端，心窩正上方）到<b>最下面肋骨邊緣</b>（手沿胸口兩側往下摸到的肋骨下緣）之間','下胸的範圍依實驗室分區（Ferrigno et al., 1994；嶺榮娟，2011）；系統以肩膀到髖部的 50% 高度自動檢查（本專題規定）'],
         ['受測者坐好後，在 App 看 <b>Mag Norm</b>：在 1 附近、變動不超過 ±0.2','超出代表附近有磁場干擾，先移開鐵製物品（Movella DOT 使用手冊）','imu'],
         ['受測者<b>雙手自然垂放在身體兩側</b>，不要放在大腿上','手放在大腿上時，前臂在側面畫面會擋住肚子前緣，腹部量不到（2026-12-06 預錄試測；本專題規定）']])+act('下一步：休息','全部打勾後才能按');
     } else if(r.page==='rest'){
