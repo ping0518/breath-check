@@ -6,7 +6,7 @@
 <title>呼吸檢測</title>
 <meta name="description" content="用手機錄影評估胸廓生物力學的工具（不是診斷工具）">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{
   /* 呼吸記錄紙：紙白底、淡綠灰格線、紅筆＝胸口、藍筆＝肚子／操作（2026-12-14 依 frontend-design 降低 AI 感） */
@@ -458,13 +458,13 @@ body.fit .appbar-in{min-height:46px;padding:6px 14px}
 body.fit main{flex:1;min-height:0;width:100%;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column}
 body.fit main>section:not(.off){flex:1;min-height:0;margin:0;display:flex;flex-direction:column;overflow:hidden}
 body.fit main>section.card:not(.off){padding:12px 14px}
-body.fit #home .home-head h1{font-size:clamp(24px,4.2dvh,32px);margin:0 0 4px}
-body.fit #home .lead{font-size:clamp(14px,2.1dvh,16px);margin:0}
+body.fit #home .home-head h1{margin:0 0 4px}
+body.fit #home .lead{margin:0}
 body.fit .home-wave{flex:1;min-height:0;max-height:22dvh;width:100%;margin:6px 0}
 body.fit .home-go{margin:0 0 8px}
 body.fit #selfList h3{margin:4px 0 2px;font-size:14px}
 body.fit .self-item{min-height:44px;margin:4px 0;padding:6px 12px}
-body.fit #home .disclaimer{font-size:12.5px;margin:6px 0}
+body.fit #home .disclaimer{margin:6px 0}
 body.fit #capCard>.sec-head,body.fit #capSteps{display:none}
 body.fit #capSetup,body.fit #recPage{flex:1;min-height:0;display:flex;flex-direction:column}
 body.fit .rec-head{margin-bottom:8px;gap:6px}
@@ -510,12 +510,27 @@ body.fit .wave-box svg{height:100%;min-height:40px}
 .pop-in ul{padding-left:1.2em;margin:0 0 10px}
 
 .paper{background-color:var(--card);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:16px 16px;border:1px solid var(--border);border-radius:var(--r-sm)}
-#home h1,#selfBody h2,.rec-title,.ans3 .a,.rec-timer{font-family:var(--hand);font-weight:700;letter-spacing:0}
 #home .home-wave{border-radius:var(--r-sm)}
 .ruled{border-top:1px solid var(--border)}
 .ruled>*{border-bottom:1px solid var(--border)}
 .ans3 .ans{border:0;border-radius:0;padding:8px 2px}
 .self-item{border:0;border-radius:0;border-bottom:1px solid var(--border);padding-inline:2px}
+
+/* 手機畫面字級統一（2026-12-15 使用者回饋：字型、大小太多種）：一種字型，四個大小 13／15／20／26，倒數計時另計 */
+body.fit{--t1:13px;--t2:15px;--t3:20px;--t4:26px;font-family:"Noto Sans TC",system-ui,sans-serif;font-size:var(--t2);line-height:1.5}
+body.fit *{font-family:inherit}
+body.fit .brand-txt b{font-size:var(--t2)}
+body.fit .disclaimer b,body.fit .disclaimer span{font-size:inherit}
+body.fit #home .home-head h1,body.fit #selfBody h2,body.fit .rec-title{font-size:var(--t3);font-weight:700;line-height:1.3;letter-spacing:0}
+body.fit #home .home-head .lead,body.fit .rec-lead,body.fit .rec-list label,body.fit .rec-list .it,body.fit .self-item,body.fit .cap-banner,body.fit .checks li,body.fit .btn,body.fit .linkbtn{font-size:var(--t2)}
+body.fit .btn.big{font-size:var(--t2);font-weight:700}
+body.fit .small,body.fit #home .disclaimer,body.fit .disclaimer,body.fit .rec-who,body.fit .rec-steps li,body.fit .ans .q,body.fit .cmp,body.fit .legend,body.fit .checks .hint,body.fit #selfList h3{font-size:var(--t1)}
+body.fit .rec-who{font-weight:700}
+body.fit .ans3 .a{font-size:var(--t4);font-weight:700;font-family:inherit}
+body.fit .rec-timer{font-size:clamp(56px,13dvh,88px);font-weight:700;font-family:inherit;font-variant-numeric:tabular-nums}
+body.fit .pop-in,body.fit .pop-in li{font-size:var(--t2)}
+body.fit .pop-in h3{font-size:var(--t3)}
+
 </style>
 </head>
 <body>
@@ -986,7 +1001,7 @@ const REG = [{k:'uc', f:0.22, name:'上胸廓'}, {k:'lc', f:0.50, name:'下胸�
 const RNAME = Object.fromEntries(REG.map(r=>[r.k,r.name]));
 const RC_LOW = 35, RC_HIGH = 75;   // 胸廓位移占比閾值（參考值，待本地資料校正）
 const CONTOUR_F = [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8];
-const IDX = {nose:0, le:7, re:8, ls:11, rs:12, lw:15, rw:16, lh:23, rh:24, lk:25, rk:26};
+const IDX = {nose:0, le:7, re:8, ls:11, rs:12, lw:15, rw:16, li:19, ri:20, lh:23, rh:24, lk:25, rk:26};
 const deg = 180/Math.PI;
 const $ = s => document.querySelector(s);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -1106,8 +1121,10 @@ function measureSide(P,md,mw,mh,W){
     const post=band(md,mw,mh,C.x*k,C.y*k,hb,-antDir,maxS)/k;
     r[g.k]={ant, post, d:ant+post, C};
   }
+  let r2=null;
+  if(CUR_CAL){ r2={}; for(const g of REG){ const C=lerp(sh,hp,CUR_CAL[g.k]); const ant=band(md,mw,mh,C.x*k,C.y*k,hb,antDir,maxS)/k, post=band(md,mw,mh,C.x*k,C.y*k,hb,-antDir,maxS)/k; r2[g.k]={ant,post,d:ant+post,C}; } }
   const contour=CONTOUR_F.map(f=>{ const C=lerp(sh,hp,f); return band(md,mw,mh,C.x*k,C.y*k,hb,-antDir,maxS)/k; });
-  return {ok:true, L, r, contour,
+  return {ok:true, L, r, r2, contour,
     st:{cva:Math.atan2(sh.y-ear.y,(ear.x-sh.x)*antDir)*deg, lean:Math.atan2((sh.x-hp.x)*antDir, hp.y-sh.y)*deg, headFwd:(ear.x-sh.x)*antDir/L*100},
     geo:{pts:[sh,hp,ear,P.nose], S:sh, Hm:hp, antDir}};
 }
@@ -2088,7 +2105,39 @@ function metroStart(bpm){
 }
 function metroStop(){ clearInterval(metro.timer); metro.timer=null; }
 const USE_IMU=false;   // 2026-12-06 決定：這次只比手機和人工計數；之後加 IMU 時改成 true
-const SYNC_HOLD=5, SYNC_LEAD=8;   // 對時：開頭憋氣 5 秒，前 8 秒不列入分析
+const SYNC_HOLD=5, SYNC_LEAD=8;
+// 「指一指」：受測者用食指指出劍突和最下面肋骨邊緣，記下它們在肩膀到髖部之間的位置（0＝肩膀，1＝髖部）
+// 下胸＝劍突到最下面肋骨邊緣之間（Ferrigno et al., 1994；嶺榮娟，2011）；用這兩個位置決定三條量測線（本專題規定）
+let CUR_CAL=null; const CALIBS={};
+const calFracs=c=>({uc:c.fx/2, lc:(c.fx+c.fm)/2, ab:c.fm+(1-c.fm)/2});
+async function saveCalibs(){ try{ await IDB.put('blobs','calibs',JSON.parse(JSON.stringify(CALIBS))); }catch(e){} }
+function calibTick(now){
+  const P=cap.sm, st=cap.cal; $('#capBanner').textContent=st.msg;
+  if(now-st.t0>25000){ if(!st.retried){ st.retried=1; st.t0=now; st.buf=[]; speak(st.step===1?'請再試一次：用食指按住胸骨最下端，保持不動。':'請再試一次：用食指按住最下面肋骨的邊緣，保持不動。'); }
+    else { speak('沒有抓到手指，這次先用一般方法量。請把手放下，垂在身體兩側。'); cap.calSkip=cap.session.subj; cap.cal=null; cap.state='align'; cap.okSince=null; } return; }
+  if(!P) return;
+  const useL=(P.ls.v+P.lh.v)>=(P.rs.v+P.rh.v), sh=useL?P.ls:P.rs, hp=useL?P.lh:P.rh, tip=useL?P.li:P.ri;
+  if(!tip || tip.v<0.3) return;
+  const ax=hp.x-sh.x, ay=hp.y-sh.y, L2=ax*ax+ay*ay; if(L2<400) return;
+  const f=((tip.x-sh.x)*ax+(tip.y-sh.y)*ay)/L2;
+  st.buf.push({t:now,f}); st.buf=st.buf.filter(b=>now-b.t<=2000);
+  const lo=st.step===1?0.15:(st.fx+0.05), hi=st.step===1?0.7:0.92;
+  if(st.buf.length<10 || now-st.buf[0].t<1800) return;
+  const fs=st.buf.map(b=>b.f), mn=Math.min(...fs), mx=Math.max(...fs), med=fs.slice().sort((a,b)=>a-b)[fs.length>>1];
+  if(mx-mn>0.035 || med<lo || med>hi) return;
+  if(st.step===1){ st.fx=med; st.step=2; st.t0=now; st.buf=[]; st.retried=0; st.msg='指一指 2／2：按住最下面肋骨的邊緣，停 3 秒';
+    speak('好。接著沿著胸口側面往下摸，用食指按住最下面肋骨的邊緣，停三秒。'); try{ navigator.vibrate&&navigator.vibrate(80); }catch(e){} return; }
+  const c={fx:+st.fx.toFixed(4), fm:+med.toFixed(4), at:new Date().toISOString()};
+  CALIBS[cap.session.subj]=c; CUR_CAL=calFracs(c); saveCalibs();
+  speak('記好了。請把手放下，垂在身體兩側，保持不動。'); cap.cal=null; cap.state='align'; cap.okSince=null;
+}
+function analyzePersonal(data){
+  if(!data || !data.frames || !data.frames.some(f=>f.ok&&f.r2)) return null;
+  const d=Object.assign({},data,{frames:data.frames.map(f=>f.ok&&f.r2?Object.assign({},f,{r:f.r2}):{t:f.t,ok:false})});
+  const a=analyzeView('side',d), b=a.br&&!a.br.error?a.br:null, num=x=>isF(x)?+x.toFixed(4):null;
+  return b ? {rr:num(b.rr), phase:num(b.phase), rcPct:num(a.rcPct)} : null;
+}
+function calibNeeded(){ return !!(window.EXP && EXP.rec && cap.view==='side' && cap.session && !CALIBS[cap.session.subj] && cap.calSkip!==cap.session.subj); }   // 對時：開頭憋氣 5 秒，前 8 秒不列入分析
 function getSession(){
   const v=id=>{ const e=$('#'+id); return e? e.value.trim() : ''; };
   return {subj:v('opSubj'), cond:v('opCond')||'natural', op:v('opName'), camH:parseFloat(v('opCamH'))||null, dist:parseFloat(v('opDist'))||null, chairH:parseFloat(v('opChairH'))||null, sync:!!($('#opSync')&&$('#opSync').checked)};
@@ -2174,6 +2223,7 @@ async function capStart(step){
   $('#capSetup').hidden=true; $('#capDone').hidden=true; $('#capShoot').hidden=false;
   $('#run').disabled=true; $('#lvStart').disabled=true;
   cap.session=getSession(); cap.lead=cap.session.sync? SYNC_LEAD : 0;
+  { const c=CALIBS[cap.session.subj]; CUR_CAL=c?calFracs(c):null; }
   cap.cond=cap.session.cond; cap.views=condOf(cap.cond).views;
   if(!cap.running){
     Object.assign(cap,{running:true, video, facing:($('#capCam')||{}).value||'environment', voice:true, targetFps:CAP_FPS, procMs:0, lastProc:0,
@@ -2325,6 +2375,7 @@ function drawCapOverlay(fr,P,allOk){
 }
 
 function capState(allOk, fr, now, items){
+  if(cap.state==='calib'){ calibTick(now); return; }
   const box=$('.cap-video');
   box.classList.toggle('ok', allOk && cap.state!=='recording'); box.classList.toggle('rec', cap.state==='recording');
   const auto=$('#capAuto') ? $('#capAuto').checked : true;
@@ -2333,7 +2384,7 @@ function capState(allOk, fr, now, items){
     if(allOk){
       if(cap.okSince===null){ cap.okSince=now; if(auto) speak('位置正確，請保持不動'); }
       const left=3-(now-cap.okSince)/1000;
-      if(auto){ $('#capBanner').textContent=`條件符合，${Math.max(0,left).toFixed(1)} 秒後開始倒數…`; if(left<=0) capBeginCountdown(); }
+      if(auto){ $('#capBanner').textContent=`條件符合，${Math.max(0,left).toFixed(1)} 秒後開始倒數…`; if(left<=0){ if(calibNeeded()){ cap.state='calib'; cap.cal={step:1,t0:now,buf:[],msg:'指一指 1／2：用食指按住胸骨最下端（劍突），停 3 秒'}; speak('錄影前先指一指。用靠近鏡頭那隻手的食指，沿著胸骨往下摸，按住最下端的小骨頭，停三秒。'); } else capBeginCountdown(); } }
       else $('#capBanner').textContent='條件符合，可以開始錄影';
     } else {
       cap.okSince=null;
@@ -2591,7 +2642,7 @@ const CSHORT={natural:'自然呼吸', slow:'慢呼吸', fast:'快呼吸', parado
 const REC={}; const SUBJ_INFO={};
 const recId=(sj,c)=>sj+'_'+c;
 const nz=x=>isF(x)?+(+x).toFixed(4):null;
-async function loadRecs(){ try{ (await IDB.all('records')).forEach(r=>{ if(r&&r.id) REC[r.id]=r; }); const si=await IDB.get('blobs','subjinfo'); if(si) Object.assign(SUBJ_INFO,si); }catch(e){ console.warn('IndexedDB',e); } }
+async function loadRecs(){ try{ (await IDB.all('records')).forEach(r=>{ if(r&&r.id) REC[r.id]=r; }); const si=await IDB.get('blobs','subjinfo'); if(si) Object.assign(SUBJ_INFO,si); const cb=await IDB.get('blobs','calibs'); if(cb) Object.assign(CALIBS,cb); }catch(e){ console.warn('IndexedDB',e); } }
 async function saveInfo(){ await IDB.put('blobs','subjinfo',JSON.parse(JSON.stringify(SUBJ_INFO))); }
 const INFO_RULES=[['age','年齡','歲',15,80,1],['height','身高','公分',140,210,0.1],['weight','體重','公斤',35,150,0.1]];
 const bmi=i=>i&&isF(i.height)&&isF(i.weight)? i.weight/((i.height/100)**2) : NaN;
@@ -2613,7 +2664,7 @@ async function saveCapture(R){
   const o=buildResultCode(R), sv=o.views.side||{};
   const r=getRec(sj,c);
   r.phone={rr:sv.rr, phase:sv.phase, phaseX:sv.phaseX, lagSec:sv.lagSec, cv:sv.cv, tiTtot:sv.tiTtot, nBreaths:sv.nBreaths, rcPct:sv.rcPct, okPct:sv.okPct,
-    startedAt:sv.startedAt, error:sv.error, leadSec:cap.lead||0, winSec:resampleCap(v).duration||60, bpm:o.bpm, op:o.op, camH:o.camH, dist:o.dist, chairH:o.chairH, savedAt:new Date().toISOString(), hasVideo:!!v.blob};
+    startedAt:sv.startedAt, error:sv.error, leadSec:cap.lead||0, winSec:resampleCap(v).duration||60, calib:CALIBS[sj]||null, p2:analyzePersonal(resampleCap(v)), bpm:o.bpm, op:o.op, camH:o.camH, dist:o.dist, chairH:o.chairH, savedAt:new Date().toISOString(), hasVideo:!!v.blob};
   try{
     await IDB.put('blobs', r.id+'_cap', resampleCap(v));
     if(v.blob) await IDB.put('blobs', r.id+'_video', v.blob);
@@ -2872,8 +2923,9 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const bad=!b || okPct<70;
     if(bad){ box.hidden=true; this.preset={subj:sj, cond:c, self:true, page:'rest', redo:true}; this.applyPreset(); return; }
     const rec=getRec(sj,c);
-    rec.phone={rr:num(b.rr), phase:num(b.phase), rcPct:num(a.rcPct), nBreaths:b.breaths.length, okPct:num(okPct), self:true, savedAt:new Date().toISOString(), winSec:CAP_DUR};
-    try{ await IDB.put('blobs', rec.id+'_cap', resampleCap(v)); await putRec(rec); }
+    const dat=resampleCap(v);
+    rec.phone={rr:num(b.rr), phase:num(b.phase), rcPct:num(a.rcPct), nBreaths:b.breaths.length, okPct:num(okPct), self:true, savedAt:new Date().toISOString(), winSec:CAP_DUR, calib:CALIBS[sj]||null, p2:analyzePersonal(dat)};
+    try{ await IDB.put('blobs', rec.id+'_cap', dat); await putRec(rec); }
     catch(e){ box.innerHTML=`<p class="msg-bad">沒有存到：${escapeHtml(e.message||String(e))}。可能是手機空間不足。</p>`; return; }
     const i=SELF_CONDS.indexOf(c), next=SELF_CONDS[i+1];
     if(next){ box.hidden=true; this.preset={subj:sj, cond:next, self:true, page:'rest'}; this.applyPreset(); }
@@ -2892,25 +2944,25 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const el=$('#selfBody'), sid=this.selfView; if(!sid){ location.hash=''; return; }
     const C={}; for(const c of SELF_CONDS){ const r=REC[recId(sid,c)]; if(r&&r.phone) C[c]=r.phone; }
     const p=C.natural||C[SELF_CONDS.find(c=>C[c])]; if(!p){ el.innerHTML='<p>找不到這次的結果。</p><div class="self-acts"><button class="btn primary big" id="selfHome">回首頁</button></div>'; $('#selfHome').onclick=()=>{ location.hash=''; }; return; }
-    const ch=isF(p.rcPct)?Math.round(p.rcPct):null;
-    const sync=!isF(p.phase)?'—':p.phase>90?'方向相反':p.phase>40?'不太同步':'幾乎同步';
+    const q0=p.p2||p, ch=isF(q0.rcPct)?Math.round(q0.rcPct):null, ph=q0.phase;
+    const sync=!isF(ph)?'—':ph>90?'方向相反':ph>40?'不太同步':'幾乎同步';
     el.innerHTML=`<div class="self-top"><h2>你的呼吸</h2><button class="linkbtn" id="selfWhy2" type="button">數字怎麼看</button></div>
-      <p class="small" style="margin:0">${escapeHtml(this.selfDate(sid))}，自然呼吸那一段</p>
+      <p class="small" style="margin:0">${escapeHtml(this.selfDate(sid))}，自然呼吸那一段${p.p2?'，依你指出的下胸位置分區':''}</p>
       <div class="ans3 ruled">
         <div class="ans"><div class="q">一分鐘呼吸幾次</div><div class="a">${fmt(p.rr,0)} 次</div></div>
         <div class="ans"><div class="q">起伏在胸口還是肚子</div><div class="a">胸口 ${ch??'—'}%，肚子 ${ch===null?'—':100-ch}%</div>
           ${ch!==null?`<div class="split" role="img" aria-label="胸口 ${ch}%，肚子 ${100-ch}%"><i style="width:${ch}%;background:var(--chest-c)"></i><i style="width:${100-ch}%;background:var(--belly-c)"></i></div>`:''}</div>
-        <div class="ans"><div class="q">胸口和肚子有沒有一起動</div><div class="a">${sync}（${fmt(p.phase,0)}°）</div></div>
+        <div class="ans"><div class="q">胸口和肚子有沒有一起動</div><div class="a">${sync}（${fmt(ph,0)}°）</div></div>
       </div>
       <div class="ans wave-box paper"><div class="legend"><span><i style="background:var(--chest-c)"></i>胸口</span><span><i style="background:var(--belly-c)"></i>肚子</span><span>15 秒</span></div><div id="selfWave"></div></div>
-      <table class="cmp"><tr><th>節奏</th><th>次／分</th><th>胸口</th><th>同步</th></tr>${SELF_CONDS.map(c=>{ const q=C[c]; return `<tr><td>${CSHORT[c]}</td><td>${q?fmt(q.rr,0):'—'}</td><td>${q&&isF(q.rcPct)?fmt(q.rcPct,0)+'%':'—'}</td><td>${q?fmt(q.phase,0)+'°':'—'}</td></tr>`; }).join('')}</table>
+      <table class="cmp"><tr><th>節奏</th><th>次／分</th><th>胸口</th><th>同步</th></tr>${SELF_CONDS.map(c=>{ const q=C[c]&&(C[c].p2||C[c]); return `<tr><td>${CSHORT[c]}</td><td>${q?fmt(q.rr,0):'—'}</td><td>${q&&isF(q.rcPct)?fmt(q.rcPct,0)+'%':'—'}</td><td>${q?fmt(q.phase,0)+'°':'—'}</td></tr>`; }).join('')}</table>
       <p class="small" style="margin:0">描述胸廓動作，不是診斷。</p>
       <div class="self-acts"><button class="btn big" id="selfHome">回首頁</button><button class="btn primary big" id="selfAgain">再測一次</button></div>`;
     $('#selfAgain').onclick=()=>this.startSelf();
     $('#selfHome').onclick=()=>{ location.hash=''; };
     $('#selfWhy2').onclick=()=>{ showInfo('數字怎麼看',`<ul>
       <li><b>呼吸次數</b>：研究中健康運動族群坐著休息約 15.4 ± 3.5 次／分（Smyth et al., 2022）。只是參考，不判斷快慢。</li>
-      <li><b>胸口和肚子的比例</b>：量的是側面輪廓的起伏，不是吸進多少空氣；還沒驗證，只描述、不判斷好壞。</li>
+      <li><b>胸口和肚子的比例</b>：量的是側面輪廓的起伏，不是吸進多少空氣；還沒驗證，只描述、不判斷好壞。</li><li><b>分區</b>：下胸是劍突到最下面肋骨邊緣之間（Ferrigno et al., 1994）。有「指一指」時，量測線放在你指出的位置；手指定位的準確度還沒驗證。</li>
       <li><b>同步</b>：0° 是完全一起動，超過 90° 是一個往外、一個往內。健康年輕人坐著自然呼吸的中位數約 22.6°（Chen et al., 2015）。</li>
       <li>有呼吸不舒服的情況，請找醫師或專業人員。</li></ul>
       <p><button class="btn" id="selfDel" style="width:100%">刪除這次結果（不能復原）</button></p>`);
@@ -2927,6 +2979,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
   async runImport(sj,c,file,lead,log){
     if(!file) throw new Error('沒有選影片');
     releaseLandmarker(); await getLandmarker(log);
+    CUR_CAL=null;
     const md=$('#maxdur'), oldMd=md.value, fp=$('#fps'), oldFp=fp.value; md.value='120'; fp.value=String(CAP_FPS);
     let d; try{ d=await processVideo(file,'side',p=>log(`分析中… ${Math.round(p*100)}%（不要切換畫面）`)); } finally{ md.value=oldMd; fp.value=oldFp; releaseLandmarker(); }
     const data=resampleCap({frames:d.frames, snap:d.snap, W:d.W, H:d.H, lead});
@@ -3086,6 +3139,8 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const sc=REC[recId('試測','paradox')], scC=REC[recId('試測','chest')], scB=REC[recId('試測','belly')];
     h+=`<h3>自我檢查（矛盾呼吸）</h3><p>${sc&&sc.phone?`手機 ${fmt(sc.phone.phase,0)}°${USE_IMU?(sc.belt?`、IMU ${fmt(sc.belt.phase,0)}°`:'、IMU 未上傳'):''}。預期${USE_IMU?'都':''}大於 90°。${!USE_IMU?(sc.phone.phase>90?'通過。':'沒有通過。'):''}`:'還沒有做。'}</p>`;
     { const pc=scC&&scC.phone&&scC.phone.rcPct, pb=scB&&scB.phone&&scB.phone.rcPct;
+      { const cr=EXP_SUBJ.slice(0,5).map(sj=>[sj,CALIBS[sj]]).filter(x=>x[1]);
+        h+=`<h3>下胸位置（指一指）</h3>`+(cr.length?`<div class="tablewrap"><table><tr><th>受測者</th><th>劍突</th><th>肋骨邊緣</th><th>50% 線在下胸內</th></tr>${cr.map(([sj,c])=>`<tr><td>${sj}</td><td>${fmt(c.fx*100,0)}%</td><td>${fmt(c.fm*100,0)}%</td><td>${c.fx<0.5&&c.fm>0.5?'是':'否'}</td></tr>`).join('')}</table></div><p class="small">百分比＝從肩膀量到髖部的位置。下胸是劍突到最下面肋骨邊緣之間（Ferrigno et al., 1994；嶺榮娟，2011）。${cr.filter(([,c])=>c.fx<0.5&&c.fm>0.5).length}／${cr.length} 人的 50% 線落在自己的下胸裡；手指定位的準確度還沒驗證。</p>`:'<p>還沒有受測者做過指一指。</p>'); }
       h+=`<h3>自我檢查（刻意胸式／腹式）</h3><p>${isF(pc)&&isF(pb)?`胸式 ${fmt(pc,0)}%、腹式 ${fmt(pb,0)}%，相差 ${fmt(pc-pb,0)} 個百分點。預期胸式明顯高於腹式：${pc>pb?'方向正確。':'方向相反，請檢查姿勢（雙手垂放、沒擋住肚子）後重錄。'}`:'還沒做完（要「試測」的胸式和腹式兩段）。'}</p><p class="small">這是組員刻意做的極端，只能說明系統分不分得出明顯差異，不能拿來判斷一般人的自然呼吸。沒有門檻，不作「正常／異常」判斷。</p>`; }
     h+=`<h3>全部資料</h3><div class="tablewrap"><table><tr><th>受測者</th><th>條件</th><th>手機頻率</th>${USE_IMU?'<th>IMU 頻率</th>':''}<th>人工頻率</th><th>手機相位角</th>${USE_IMU?'<th>IMU 相位角</th>':''}<th>有效畫面</th></tr>`+
       rows.map(r=>`<tr><td>${r.subj}</td><td>${CSHORT[r.cond]}</td><td>${fmt(r.phone&&r.phone.rr,1)}</td>${USE_IMU?`<td>${fmt(r.belt&&r.belt.rr,1)}</td>`:''}<td>${fmt(manualRR(r),1)}</td><td>${fmt(r.phone&&r.phone.phase,0)}</td>${USE_IMU?`<td>${fmt(r.belt&&r.belt.phase,0)}</td>`:''}<td>${fmt(r.phone&&r.phone.okPct,0)}%</td></tr>`).join('')+`</table></div>
@@ -3105,8 +3160,8 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
   },
   backupHtml(){ return `<h3>匯出與備份</h3><div class="act"><button class="btn" id="rpCsv">下載資料 CSV</button><button class="btn" id="rpBak">下載備份檔</button><label class="btn">匯入備份檔<input type="file" id="rpImp" accept=".json,application/json" hidden></label></div><p class="small" id="rpMsg">備份檔包含所有數字，不含影片。資料分散在不同手機時，可以用「匯入備份檔」合併。</p>`; },
   bindBackup(){
-    $('#rpCsv').onclick=()=>{ const L=[['受測者','年齡','身高','體重','條件','手機呼吸頻率','手機相位角','手機相位角_交互相關','有效畫面_%','胸廓位移占比_%','IMU呼吸頻率','IMU相位角','人工計數1','人工計數2','人工呼吸頻率','操作者','錄影時間','來源','分析秒數']];
-      Object.values(REC).filter(r=>!/^self-/.test(r.subj||'')).sort((a,b)=>a.id.localeCompare(b.id)).forEach(r=>{ const p=r.phone||{}, b=r.belt||{}, c=r.count||{}; const si=SUBJ_INFO[r.subj]||{}; L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],p.rr??'',p.phase??'',p.phaseX??'',p.okPct??'',p.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?'網站錄影':''),p.winSec??'']); });
+    $('#rpCsv').onclick=()=>{ const L=[['受測者','年齡','身高','體重','條件','手機呼吸頻率','手機相位角','手機相位角_交互相關','有效畫面_%','胸廓位移占比_%','IMU呼吸頻率','IMU相位角','人工計數1','人工計數2','人工呼吸頻率','操作者','錄影時間','來源','分析秒數','劍突_%','肋骨邊緣_%','個人分區_胸廓位移占比_%','個人分區_相位角']];
+      Object.values(REC).filter(r=>!/^self-/.test(r.subj||'')).sort((a,b)=>a.id.localeCompare(b.id)).forEach(r=>{ const p=r.phone||{}, b=r.belt||{}, c=r.count||{}; const si=SUBJ_INFO[r.subj]||{}; L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],p.rr??'',p.phase??'',p.phaseX??'',p.okPct??'',p.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?'網站錄影':''),p.winSec??'',p.calib?+(p.calib.fx*100).toFixed(1):'',p.calib?+(p.calib.fm*100).toFixed(1):'',p.p2?p.p2.rcPct??'':'',p.p2?p.p2.phase??'':'']); });
       if(!USE_IMU) L.forEach((row,i)=>{ L[i]=row.filter((_,j)=>j!==10&&j!==11); });
       download('胸廓實驗資料.csv','﻿'+L.map(x=>x.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv'); };
     $('#rpBak').onclick=()=>download('胸廓實驗備份_'+new Date().toISOString().slice(0,10)+'.json', JSON.stringify({thoraxBackup:1, savedAt:new Date().toISOString(), subjects:SUBJ_INFO, records:Object.values(REC)},null,1),'application/json');
