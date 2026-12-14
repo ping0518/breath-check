@@ -6,31 +6,33 @@
 <title>呼吸檢測</title>
 <meta name="description" content="用手機錄影評估胸廓生物力學的工具（不是診斷工具）">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#f3f6f8; --card:#ffffff; --card-2:#f7f9fb; --fg:#0f1b2d; --muted:#5a6b7e; --border:#e1e7ee; --grid:#e8edf2;
-  --accent:#0d7a84; --accent-ink:#095f67; --accent-soft:#e3f3f4; --accent-fg:#ffffff;
-  --c-uc:#e8590c; --c-lc:#7048e8; --c-ab:#0c8599; --c-l:#d6336c; --c-r:#1c7ed6; --c-el:#5c940d;
-  --ok:#2b8a3e; --ok-bg:#eaf7ed; --warn:#a65400; --warn-bg:#fff4e5; --bad:#c92a2a; --bad-bg:#fdeeee; --info:#1864ab; --info-bg:#e8f3fd;
-  --shadow-sm:0 1px 2px rgba(15,27,45,.06);
-  --shadow:0 1px 2px rgba(15,27,45,.05),0 8px 24px rgba(15,27,45,.06);
-  --shadow-lg:0 2px 4px rgba(15,27,45,.06),0 18px 40px rgba(15,27,45,.10);
-  --r:16px; --r-sm:12px;
+  /* 呼吸記錄紙：紙白底、淡綠灰格線、紅筆＝胸口、藍筆＝肚子／操作（2026-12-14 依 frontend-design 降低 AI 感） */
+  --bg:#fcfcfa; --card:#ffffff; --card-2:#f4f6f3; --fg:#16202b; --muted:#56616b; --border:#d9e1dc; --grid:#e3ebe6;
+  --accent:#2350a0; --accent-ink:#1d4388; --accent-soft:#e8eef8; --accent-fg:#ffffff;
+  --pen-red:#c4313b; --pen-blue:#2350a0; --chest-c:#c4313b; --belly-c:#2350a0;
+  --c-uc:#c4313b; --c-lc:#8f2a6e; --c-ab:#2350a0; --c-l:#c4313b; --c-r:#2350a0; --c-el:#4f7a28;
+  --ok:#2f7a3b; --ok-bg:#ebf5ec; --warn:#9a5a00; --warn-bg:#fdf3e2; --bad:#b3262f; --bad-bg:#fbecec; --info:#2350a0; --info-bg:#e8eef8;
+  --shadow-sm:none; --shadow:none; --shadow-lg:0 10px 30px rgba(22,32,43,.18);
+  --r:10px; --r-sm:8px; --hand:"LXGW WenKai TC","Noto Sans TC",serif;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#0b1118; --card:#121a23; --card-2:#17212c; --fg:#e8eef4; --muted:#94a4b6; --border:#243142; --grid:#1f2a37;
-    --accent:#2fb4be; --accent-ink:#7fd6dc; --accent-soft:#0f2a2f; --accent-fg:#06232a;
-    --c-uc:#ff922b; --c-lc:#9775fa; --c-ab:#3bc9db; --c-l:#f06595; --c-r:#4dabf7; --c-el:#94d82d;
-    --ok:#69db7c; --ok-bg:#102418; --warn:#ffc078; --warn-bg:#2a1e0f; --bad:#ff8787; --bad-bg:#2b1414; --info:#74c0fc; --info-bg:#0f1f2e;
-    --shadow-sm:none; --shadow:0 0 0 1px rgba(255,255,255,.02); --shadow-lg:0 12px 32px rgba(0,0,0,.35);
+    --bg:#11171c; --card:#161e24; --card-2:#1b242b; --fg:#e7ecef; --muted:#9aa6ae; --border:#2a363f; --grid:#22303a;
+    --accent:#8eb0f0; --accent-ink:#a9c3f5; --accent-soft:#1a2638; --accent-fg:#0d1a2e;
+    --pen-red:#f0727a; --pen-blue:#8eb0f0; --chest-c:#f0727a; --belly-c:#8eb0f0;
+    --c-uc:#f0727a; --c-lc:#d98ac0; --c-ab:#8eb0f0; --c-l:#f0727a; --c-r:#8eb0f0; --c-el:#a5cf7a;
+    --ok:#7fd08b; --ok-bg:#15261a; --warn:#f2bd6b; --warn-bg:#2a2110; --bad:#f28a8f; --bad-bg:#2b1517; --info:#8eb0f0; --info-bg:#1a2638;
+    --shadow-lg:0 12px 32px rgba(0,0,0,.4);
   }
 }
 :root[data-theme="dark"]{
-  --bg:#0b1118; --card:#121a23; --card-2:#17212c; --fg:#e8eef4; --muted:#94a4b6; --border:#243142; --grid:#1f2a37;
-  --accent:#2fb4be; --accent-ink:#7fd6dc; --accent-soft:#0f2a2f; --accent-fg:#06232a;
-  --ok:#69db7c; --ok-bg:#102418; --warn:#ffc078; --warn-bg:#2a1e0f; --bad:#ff8787; --bad-bg:#2b1414; --info:#74c0fc; --info-bg:#0f1f2e;
+  --bg:#11171c; --card:#161e24; --card-2:#1b242b; --fg:#e7ecef; --muted:#9aa6ae; --border:#2a363f; --grid:#22303a;
+  --accent:#8eb0f0; --accent-ink:#a9c3f5; --accent-soft:#1a2638; --accent-fg:#0d1a2e;
+  --pen-red:#f0727a; --pen-blue:#8eb0f0; --chest-c:#f0727a; --belly-c:#8eb0f0;
+  --ok:#7fd08b; --ok-bg:#15261a; --warn:#f2bd6b; --warn-bg:#2a2110; --bad:#f28a8f; --bad-bg:#2b1517; --info:#8eb0f0; --info-bg:#1a2638;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -45,7 +47,7 @@ a{color:var(--accent-ink)}
 .appbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--border)}
 .appbar-in{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;min-height:60px}
 .brand{display:flex;align-items:center;gap:10px;min-width:0;color:inherit;text-decoration:none;background:none;border:0;padding:0;font:inherit;cursor:pointer}
-.brand-mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#2b6cb0);display:grid;place-items:center;color:#fff;flex:none;box-shadow:var(--shadow-sm)}
+.brand-mark{width:36px;height:36px;border-radius:10px;background:var(--accent);display:grid;place-items:center;color:#fff;flex:none;box-shadow:var(--shadow-sm)}
 .brand-mark svg{width:22px;height:22px}
 .brand-txt{display:flex;flex-direction:column;line-height:1.2;min-width:0;text-align:left}
 .brand-txt b{font-size:16px;font-weight:800;letter-spacing:.02em;white-space:nowrap}
@@ -77,7 +79,7 @@ ul.tight{margin:6px 0;padding-left:20px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--border);background:var(--card);color:var(--fg);padding:9px 16px;border-radius:10px;cursor:pointer;font:inherit;font-weight:600;line-height:1.3;transition:background .15s,border-color .15s,transform .05s,box-shadow .15s;text-decoration:none}
 .btn:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));background:var(--card-2)}
 .btn:active{transform:translateY(1px)}
-.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);box-shadow:0 1px 2px rgba(13,122,132,.25),0 6px 16px rgba(13,122,132,.18)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);box-shadow:none}
 .btn.primary:hover{background:var(--accent-ink);border-color:var(--accent-ink)}
 .btn.ghost{background:transparent;border-color:transparent}
 .btn.ghost:hover{background:var(--card-2)}
@@ -217,7 +219,7 @@ canvas{width:100%;display:block}
 .checks .no{background:color-mix(in srgb,var(--bad-bg) 45%,transparent)}
 .checks .hint{display:block;margin:2px 0 0 28px;color:var(--warn);font-size:13px}
 .bar{height:8px;background:var(--grid);border-radius:999px;overflow:hidden;margin:4px 0 10px}
-.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),#2b6cb0);transition:width .2s;border-radius:999px}
+.bar>i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s;border-radius:999px}
 .progress{margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--card-2)}
 .log{font-size:14px;color:var(--fg);font-weight:600;margin-bottom:6px}
 
@@ -436,7 +438,6 @@ body.pv-shell{background:var(--card-2);min-height:100vh;margin:0}
 
 .home-wave{display:block;width:100%;max-width:420px;height:auto;margin:4px auto 14px}
 .home-go{width:100%;margin-bottom:18px}
-:root{--chest-c:#d2553e;--belly-c:#0e8a9b}
 .self-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 14px;margin:6px 0;border:1px solid var(--line,#ddd);border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .self-item b{white-space:nowrap}
 .ans{border:1px solid var(--line,#ddd);border-radius:14px;padding:14px 16px;margin:12px 0}
@@ -449,6 +450,72 @@ body.pv-shell{background:var(--card-2);min-height:100vh;margin:0}
 .legend{display:flex;gap:16px;font-size:14px;opacity:.85}
 .legend i{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .prep-fig{width:100%;height:auto;display:block;margin:6px 0 10px}
+
+/* 自我檢測：一個畫面放得下，不用往下拉（2026-12-14 使用者要求） */
+body.fit{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+body.fit .foot,body.fit #modebar,body.fit .brand-txt span,body.fit .privacy-chip .t{display:none!important}
+body.fit .appbar-in{min-height:46px;padding:6px 14px}
+body.fit main{flex:1;min-height:0;width:100%;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column}
+body.fit main>section:not(.off){flex:1;min-height:0;margin:0;display:flex;flex-direction:column;overflow:hidden}
+body.fit main>section.card:not(.off){padding:12px 14px}
+body.fit #home .home-head h1{font-size:clamp(24px,4.2dvh,32px);margin:0 0 4px}
+body.fit #home .lead{font-size:clamp(14px,2.1dvh,16px);margin:0}
+body.fit .home-wave{flex:1;min-height:0;max-height:22dvh;width:100%;margin:6px 0}
+body.fit .home-go{margin:0 0 8px}
+body.fit #selfList h3{margin:4px 0 2px;font-size:14px}
+body.fit .self-item{min-height:44px;margin:4px 0;padding:6px 12px}
+body.fit #home .disclaimer{font-size:12.5px;margin:6px 0}
+body.fit #capCard>.sec-head,body.fit #capSteps{display:none}
+body.fit #capSetup,body.fit #recPage{flex:1;min-height:0;display:flex;flex-direction:column}
+body.fit .rec-head{margin-bottom:8px;gap:6px}
+body.fit .rec-title{font-size:clamp(18px,2.8dvh,21px);margin:0 0 4px}
+body.fit .rec-lead{font-size:14px;margin:0 0 8px}
+body.fit .rec-list{gap:6px}
+body.fit .rec-list label,body.fit .rec-list .it{padding:8px 10px;font-size:14px;line-height:1.45}
+body.fit .rec-list small{display:none}
+body.fit .rec-act{margin-top:auto;padding-top:8px}
+body.fit .rec-timer{font-size:clamp(56px,13dvh,96px);text-align:center;margin:auto 0}
+body.fit .prep-fig{flex:1;min-height:0;max-height:24dvh;width:100%;margin:2px 0 8px}
+body.fit #capShoot:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column}
+body.fit .cap-instr{display:none}
+body.fit .cap-grid{display:flex;flex-direction:column;flex:1;min-height:0;gap:6px}
+body.fit .cap-video{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+body.fit .cap-video video{max-height:100%;height:100%;width:auto;max-width:100%}
+body.fit .checks{margin:4px 0}
+body.fit .checks li.ok,body.fit .checks li.na{display:none}
+body.fit .checks:not(:has(li.no)){display:none}
+body.fit #capRecBtn,body.fit #capRedo,body.fit #capNext,body.fit #capSkip{display:none!important}
+body.fit #capQuit{width:100%;min-height:44px}
+body.fit #capDone:not([hidden]){flex:1;display:flex;flex-direction:column}
+.self-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.self-top .linkbtn,.linkbtn{background:none;border:0;color:var(--accent-ink);font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 4px;cursor:pointer}
+body.fit #selfBody{flex:1;min-height:0;display:flex;flex-direction:column}
+body.fit #selfBody h2{font-size:20px;margin:0}
+.ans3{display:grid;gap:6px;margin:6px 0}
+.ans3 .ans{margin:0;padding:8px 12px}
+.ans3 .a{font-size:clamp(18px,3dvh,24px);margin:0}
+.ans3 .q{font-size:13px}
+.ans3 .split{height:10px;margin:4px 0 0}
+body.fit .wave-box{flex:1;min-height:0;display:flex;flex-direction:column;margin:0;padding:6px 12px}
+body.fit .wave-box #selfWave{flex:1;min-height:0}
+body.fit .wave-box svg{height:100%;min-height:40px}
+.cmp{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
+.cmp th,.cmp td{padding:3px 4px;text-align:left;border-bottom:1px solid var(--border)}
+.self-acts{display:flex;gap:8px;margin-top:auto;padding-top:6px}
+.self-acts .btn{flex:1;min-height:46px}
+.pop{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.pop[hidden]{display:none!important}
+.pop-in{background:var(--card);color:var(--fg);border-radius:16px;padding:16px;max-width:520px;width:100%;max-height:80dvh;overflow:auto;font-size:14px;line-height:1.6}
+.pop-in h3{margin:0 0 8px;font-size:16px}
+.pop-in ul{padding-left:1.2em;margin:0 0 10px}
+
+.paper{background-color:var(--card);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:16px 16px;border:1px solid var(--border);border-radius:var(--r-sm)}
+#home h1,#selfBody h2,.rec-title,.ans3 .a,.rec-timer{font-family:var(--hand);font-weight:700;letter-spacing:0}
+#home .home-wave{border-radius:var(--r-sm)}
+.ruled{border-top:1px solid var(--border)}
+.ruled>*{border-bottom:1px solid var(--border)}
+.ans3 .ans{border:0;border-radius:0;padding:8px 2px}
+.self-item{border:0;border-radius:0;border-bottom:1px solid var(--border);padding-inline:2px}
 </style>
 </head>
 <body>
@@ -491,10 +558,10 @@ body.pv-shell{background:var(--card-2);min-height:100vh;margin:0}
   <div class="appbar-in">
     <button class="brand" id="brandHome" aria-label="回首頁">
       <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M7 3.5C5 6.5 4 10 4 13.5s1 6 3 7.5M17 3.5c2 3 3 6.5 3 10s-1 6-3 7.5"/><path d="M8.5 9h7M8 13.5h8M8.5 18h7"/></svg></span>
-      <span class="brand-txt"><b>呼吸檢測</b><span>手機側面錄影・呼吸頻率與胸腹相位角</span></span>
+      <span class="brand-txt"><b>呼吸檢測</b><span>手機側面錄影，看呼吸頻率和胸腹動作</span></span>
     </button>
     <span class="spacer"></span>
-    <span class="privacy-chip" title="所有運算都在你的瀏覽器裡完成"><svg class="ico"><use href="#i-shield"/></svg><span class="t">本機運算・影片不上傳</span></span>
+    <span class="privacy-chip" title="所有運算都在你的瀏覽器裡完成"><svg class="ico"><use href="#i-shield"/></svg><span class="t">影片不上傳</span></span>
   </div>
   <div class="modebar off" id="modebar"><button class="btn ghost" id="goHome"><svg class="ico"><use href="#i-back"/></svg>回首頁</button><b id="modeTitle"></b></div>
 </header>
@@ -506,9 +573,9 @@ body.pv-shell{background:var(--card-2);min-height:100vh;margin:0}
       <h1>了解你的呼吸</h1>
       <p class="lead">手機從側面錄 3 段、每段 1 分鐘的呼吸，告訴你：一分鐘呼吸幾次、起伏在胸口還是肚子、胸口和肚子有沒有一起動。</p>
     </div>
-    <svg class="home-wave" viewBox="0 0 320 110" aria-hidden="true"><path d="M8 62 C40 14,72 14,104 62 S168 110,200 62 S264 14,312 50" fill="none" stroke="var(--chest-c)" stroke-width="6" stroke-linecap="round"/><path d="M8 80 C40 46,72 46,104 80 S168 112,200 80 S264 46,312 70" fill="none" stroke="var(--belly-c)" stroke-width="6" stroke-linecap="round"/></svg>
-    <button class="btn primary big home-go" id="selfStart">開始檢測・約 6 分鐘</button>
-    <div id="selfList"></div>
+    <svg class="home-wave paper" viewBox="0 0 320 110" preserveAspectRatio="none" aria-hidden="true"><path d="M8 62 C40 14,72 14,104 62 S168 110,200 62 S264 14,312 50" fill="none" stroke="var(--chest-c)" stroke-width="6" stroke-linecap="round"/><path d="M8 80 C40 46,72 46,104 80 S168 112,200 80 S264 46,312 70" fill="none" stroke="var(--belly-c)" stroke-width="6" stroke-linecap="round"/></svg>
+    <button class="btn primary big home-go" id="selfStart">開始檢測（約 6 分鐘）</button>
+    <div id="selfList" class="ruled-wrap"></div>
     <p class="disclaimer"><svg class="ico"><use href="#i-info"/></svg><span>結果只存在這支手機裡，影片不會上傳。這是胸廓動作的描述，<b>不是診斷工具</b>。</span></p>
     <button class="btn ghost" data-go="research">組員收資料：研究模式</button>
   </section>
@@ -527,6 +594,7 @@ body.pv-shell{background:var(--card-2);min-height:100vh;margin:0}
   </section>
 
   <section class="card" id="selfCard" data-modes="self"><div id="selfBody"></div></section>
+  <div class="pop" id="infoPop" hidden><div class="pop-in" role="dialog" aria-modal="true" aria-labelledby="infoPopT"><h3 id="infoPopT">依據</h3><div id="infoPopBody"></div><button class="btn primary big" id="infoPopClose" style="width:100%">知道了</button></div></div>
 
   <section class="card" id="testCard" data-modes="test"><div id="testBody"></div></section>
 
@@ -1047,9 +1115,9 @@ function measureSide(P,md,mw,mh,W){
 // ===================== 影片處理 =====================
 let landmarker=null, tsBase=0;
 // 有些裝置用 GPU 時，人體遮罩讀回來全是 0（2026-12-06 實測於電腦預覽），量不到胸腹深度；偵測到就改用 CPU
-let MASK_CPU=false, maskBad=0, maskSwitch=false;
+let MASK_CPU=(()=>{ try{ return localStorage.getItem('thorax-maskcpu')==='1'; }catch(e){ return false; } })(), maskBad=0, maskSwitch=false;
 function maskEmpty(md){ for(let j=0;j<md.length;j+=53) if(md[j]>0.01) return false; return true; }
-function noteMask(md){ if(!maskEmpty(md)){ maskBad=0; return true; } if(!MASK_CPU && ++maskBad>=3){ MASK_CPU=true; maskSwitch=true; console.warn('GPU 遮罩為空，改用 CPU'); } return false; }
+function noteMask(md){ if(!maskEmpty(md)){ maskBad=0; return true; } if(!MASK_CPU && ++maskBad>=3){ MASK_CPU=true; maskSwitch=true; try{ localStorage.setItem('thorax-maskcpu','1'); }catch(e){} console.warn('GPU 遮罩為空，改用 CPU'); } return false; }
 async function getLandmarker(log){
   if(landmarker) return landmarker;
   log('載入姿態估計模型（首次約 10–20 秒）…');
@@ -2032,6 +2100,10 @@ function camFrameRate(stream){
   try{ const s=stream.getVideoTracks()[0].getSettings(); return isF(s.frameRate)? s.frameRate : NaN; }catch(e){ return NaN; }
 }
 
+function say(t){ if(!window.speechSynthesis) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang='zh-TW'; u.rate=1; speechSynthesis.speak(u); }catch(e){} }
+function showInfo(title,html){ $('#infoPopT').textContent=title; $('#infoPopBody').innerHTML=html; $('#infoPop').hidden=false; $('#infoPopClose').focus(); }
+function hideInfo(){ $('#infoPop').hidden=true; }
+function fitMode(){ const m=curMode, on= m==='home'||m==='self'||(m==='cap'&&window.EXP&&((EXP.rec&&EXP.rec.self)||(EXP.preset&&EXP.preset.self))); document.body.classList.toggle('fit', !!on && IS_MOBILE); const q=$('#capQuit'); if(q) q.textContent= (window.EXP&&EXP.rec&&EXP.rec.self) ? '結束檢測' : '停止並回到上一步'; }
 function speak(t){
   if(!$('#capVoice') || !$('#capVoice').checked || !window.speechSynthesis) return;
   try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang='zh-TW'; u.rate=1.05; speechSynthesis.speak(u); }catch(e){}
@@ -2125,7 +2197,7 @@ async function capStart(step){
 }
 function setupCapCanvas(){
   const v=cap.video, side=LV_SIDES[cap.sizeIdx], sc=Math.min(1,side/Math.max(v.videoWidth,v.videoHeight));
-  cap.W=Math.round(v.videoWidth*sc); cap.H=Math.round(v.videoHeight*sc);
+  cap.W=Math.round(v.videoWidth*sc/4)*4; cap.H=Math.round(v.videoHeight*sc/4)*4;   // 寬高取 4 的倍數：奇數寬度會讓姿態模型的遮罩轉換當掉（2026-12-14 實測）
   if(!cap.cv) cap.cv=document.createElement('canvas');
   cap.cv.width=cap.W; cap.cv.height=cap.H; cap.ctx=cap.cv.getContext('2d'); cap.sm=null;
 }
@@ -2158,7 +2230,7 @@ function capChecks(P,fr,view,W,H){
   const chest=lerp(S,Hm,0.5), off=(chest.y-H/2)/H;
   const sj=getSubject(), cmPerPx = sj.torsoCm? sj.torsoCm/L : sj.height? sj.height*0.30/L : null;
   const dcm = cmPerPx? Math.round(Math.abs(chest.y-H/2)*cmPerPx) : null;
-  add('鏡頭高度對準下胸', Math.abs(off)<0.06, off<0 ? `鏡頭太低：腳架升高${dcm?'約 '+dcm+' cm':''}` : `鏡頭太高：腳架降低${dcm?'約 '+dcm+' cm':''}`);
+  add('鏡頭對準下胸（胸骨最下端）', Math.abs(off)<0.06, off<0 ? `鏡頭太低：腳架升高${dcm?'約 '+dcm+' cm':''}` : `鏡頭太高：腳架降低${dcm?'約 '+dcm+' cm':''}`);
   if(orient.ok && !orient.flat && performance.now()-orient.t<2000){
     const lvl=Math.abs(orient.pitch)<3 && Math.abs(orient.roll)<3;
     add(`手機水平（俯仰 ${fmt(orient.pitch,0)}°、左右 ${fmt(orient.roll,0)}°）`, lvl, Math.abs(orient.pitch)>=3? (orient.pitch>0?'手機往上仰：請調正':'手機往下俯：請調正') : '手機左右歪斜：請調正');
@@ -2446,7 +2518,7 @@ $('#capRecBtn').onclick=()=>{ if(cap.state==='align') capBeginCountdown(); };
 $('#capRedo').onclick=()=>{ clearTimeout(cap.autoNext); capGo(cap.step); };
 $('#capNext').onclick=()=>{ clearTimeout(cap.autoNext); capGo(cap.step+1); };
 $('#capSkip').onclick=()=>{ clearTimeout(cap.autoNext); if(cap.state==='countdown'){ cap.state='align'; $('#capCount').textContent=''; } capGo(cap.step+1); };
-$('#capQuit').onclick=()=>{ capStop(true); if(window.EXP&&EXP.rec){ $('#capShoot').hidden=true; $('#capSetup').hidden=false; EXP.rec.page='cam'; EXP.recRender(); } else capStop(false); };
+$('#capQuit').onclick=()=>{ if(window.EXP&&EXP.rec&&EXP.rec.self){ EXP.selfQuit(); return; } capStop(true); if(window.EXP&&EXP.rec){ $('#capShoot').hidden=true; $('#capSetup').hidden=false; EXP.rec.page='cam'; EXP.recRender(); } else capStop(false); };
 $('#capSteps').addEventListener('click',e=>{
   const li=e.target.closest('li'); if(!li) return; const s=+li.dataset.s;
   if(cap.state==='recording') return;
@@ -2486,7 +2558,7 @@ function setMode(m){
   if(analyzing && m!==curMode){ alert('影片分析進行中，請等分析完成再切換。'); location.hash = curMode==='home' ? '' : curMode; return; }
   if(cap.running && m!=='cap') capStop(false);
   if(live.running && m!=='live') stopLive('');
-  curMode=m;
+  curMode=m; try{ hideInfo(); }catch(e){}
   document.querySelectorAll('[data-modes]').forEach(el=>el.classList.toggle('off', !el.dataset.modes.split(' ').includes(m)));
   $('#modebar').classList.toggle('off', m==='home');
   $('#modeTitle').textContent= (m==='cap' && window.EXP && ((EXP.preset&&EXP.preset.self)||(EXP.rec&&EXP.rec.self))) ? '呼吸檢測' : (MODE_TITLE[m]||'');
@@ -2496,6 +2568,8 @@ function setMode(m){
   requestAnimationFrame(()=>redraws.forEach(f=>f()));
 }
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ location.hash=b.dataset.go; });
+$('#infoPopClose').onclick=hideInfo; $('#infoPop').onclick=e=>{ if(e.target.id==='infoPop') hideInfo(); };
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && window.EXP && EXP.rec && EXP.rec.self) EXP.keepAwake(); });
 $('#goHome').onclick=()=>{ const selfFlow=curMode==='self'||(curMode==='cap'&&window.EXP&&EXP.rec&&EXP.rec.self); location.hash= (curMode==='research'||selfFlow) ? '' : 'research'; };
 $('#brandHome').onclick=()=>{ location.hash=''; };
 
@@ -2562,13 +2636,13 @@ async function saveCapture(R){
 }
 
 // ===================== 實驗模組 =====================
-const PREP_FIG=`<svg class="prep-fig" viewBox="0 0 260 150" role="img" aria-label="側面示意：坐沒有椅背的椅子，雙手垂在兩側，手機在腳架上距離約 1.2 公尺"><rect width="260" height="150" rx="14" fill="currentColor" opacity=".06"/><line x1="14" y1="132" x2="246" y2="132" stroke="currentColor" opacity=".3" stroke-width="2"/><rect x="34" y="96" width="44" height="7" rx="3" fill="currentColor" opacity=".45"/><line x1="40" y1="103" x2="40" y2="132" stroke="currentColor" opacity=".45" stroke-width="4"/><line x1="72" y1="103" x2="72" y2="132" stroke="currentColor" opacity=".45" stroke-width="4"/><circle cx="58" cy="30" r="12" fill="currentColor"/><path d="M50 44 h18 l4 52 h-26 z" fill="var(--chest-c)"/><path d="M60 46 l2 44" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M48 96 h40 v8 h-40 z M84 100 l4 32" stroke="currentColor" stroke-width="7" stroke-linecap="round" fill="currentColor"/><rect x="196" y="58" width="14" height="24" rx="3" fill="var(--belly-c)"/><line x1="203" y1="82" x2="190" y2="132" stroke="currentColor" opacity=".45" stroke-width="3"/><line x1="203" y1="82" x2="216" y2="132" stroke="currentColor" opacity=".45" stroke-width="3"/><line x1="84" y1="142" x2="190" y2="142" stroke="var(--belly-c)" stroke-width="2"/><text x="137" y="138" text-anchor="middle" font-size="13" fill="var(--belly-c)" font-weight="700">約 1.2 公尺（兩大步）</text></svg>`;
+const PREP_FIG=`<svg class="prep-fig" viewBox="0 0 260 150" role="img" aria-label="側面示意：坐沒有椅背的椅子，雙手垂在兩側，手機在腳架上距離約 1.2 公尺"><rect width="260" height="150" rx="14" fill="currentColor" opacity=".06"/><line x1="14" y1="132" x2="246" y2="132" stroke="currentColor" opacity=".3" stroke-width="2"/><rect x="34" y="96" width="44" height="7" rx="3" fill="currentColor" opacity=".45"/><line x1="40" y1="103" x2="40" y2="132" stroke="currentColor" opacity=".45" stroke-width="4"/><line x1="72" y1="103" x2="72" y2="132" stroke="currentColor" opacity=".45" stroke-width="4"/><circle cx="58" cy="30" r="12" fill="currentColor"/><path d="M50 44 h18 l4 52 h-26 z" fill="var(--chest-c)"/><path d="M60 46 l2 44" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M48 96 h40 v8 h-40 z M84 100 l4 32" stroke="currentColor" stroke-width="7" stroke-linecap="round" fill="currentColor"/><rect x="196" y="58" width="14" height="24" rx="3" fill="var(--belly-c)"/><line x1="203" y1="82" x2="190" y2="132" stroke="currentColor" opacity=".45" stroke-width="3"/><line x1="203" y1="82" x2="216" y2="132" stroke="currentColor" opacity=".45" stroke-width="3"/><line x1="84" y1="142" x2="190" y2="142" stroke="var(--belly-c)" stroke-width="2"/><text x="137" y="138" text-anchor="middle" font-size="13" fill="var(--belly-c)" font-weight="700">約 1.2 公尺（兩大步）</text><line x1="72" y1="70" x2="196" y2="70" stroke="var(--chest-c)" stroke-width="1.5" stroke-dasharray="4 4"/><circle cx="70" cy="70" r="4" fill="var(--chest-c)"/><text x="132" y="64" text-anchor="middle" font-size="12" fill="var(--chest-c)" font-weight="700">鏡頭對準下胸</text></svg>`;
 const SELF_CONDS=['natural','slow','fast'], SELF_STEPS=[['prep','準備'],['rest','放鬆'],['cam','錄影'],['done','結果']];
 const REC_STEPS=[['info','資料'],['equip','器材'],['setup','架設'],['rest','休息'],['belt','IMU'],['cam','錄影'],['done','完成']].filter(x=>USE_IMU||x[0]!=='belt');
 const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, countState:null, rec:null, readySubj:{}, restTimer:null,
   recHead(page){ const r=this.rec||{};
     if(r.self){ const S=SELF_STEPS, k=S.findIndex(x=>x[0]===page), i=SELF_CONDS.indexOf(r.cond);
-      return `<div class="rec-head"><div class="rec-who">第 ${i+1} 段，共 3 段・${escapeHtml(CSHORT[r.cond]||'')}${r.cond==='slow'?'（每分鐘 10 次）':r.cond==='fast'?'（每分鐘 20 次）':''}</div>
+      return `<div class="rec-head"><div class="rec-who">第 ${i+1} 段，共 3 段：${escapeHtml(CSHORT[r.cond]||'')}${r.cond==='slow'?'（每分鐘 10 次）':r.cond==='fast'?'（每分鐘 20 次）':''}</div>
       <ol class="rec-steps">${S.map((x,j)=>`<li class="${j===k?'on':j<k?'done':''}">${x[1]}</li>`).join('')}</ol></div>`; }
     const k=REC_STEPS.findIndex(x=>x[0]===page);
     return `<div class="rec-head"><div class="rec-who">${escapeHtml(r.subj||'')}・${escapeHtml(CSHORT[r.cond]||'')}${r.cond==='slow'?'（每分鐘 10 次）':r.cond==='fast'?'（每分鐘 20 次）':''}</div>
@@ -2580,28 +2654,36 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const act=(label,hint)=>`<div class="rec-act"><button class="btn primary big" id="recNext" disabled>${label}</button>${hint?`<div class="hint">${hint}</div>`:''}</div>`;
     let h=this.recHead(r.page);
     if(r.self){
+      const top=`<div class="self-top">${this.recHead(r.page)}</div>`;
       if(r.page==='prep'){
-        h+=`<h2 class="rec-title">這樣擺</h2>${PREP_FIG}`+chk([
-          ['手機<b>直放</b>在腳架上，鏡頭對著你的<b>側面</b>，離椅子約<b>兩大步</b>（1.2 公尺）','坐姿相機量呼吸研究使用約 1.2 公尺（Massaroni et al., 2019）'],
-          ['坐<b>沒有椅背、沒有扶手</b>的椅子，坐直，雙手<b>垂在身體兩側</b>','站著身體會晃，量不準（Romano et al., 2021）；手放大腿上會擋住肚子'],
-          ['穿<b>貼身、素色</b>上衣，背後是素色牆，光線從前面或上面照','寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）']])+act('下一步：先放鬆 2 分鐘','三項都確認後才能按')+`<p class="small">鏡頭高度、有沒有側面、手的位置，等一下相機會自動檢查。</p>`;
+        h=top+`<h2 class="rec-title">先把手機和椅子擺好</h2>${PREP_FIG}`+chk([
+          ['手機直放在腳架上，鏡頭對著你的<b>側面</b>，離椅子約<b>兩大步</b>（1.2 公尺）',''],
+          ['鏡頭高度對準你的<b>下胸</b>：坐好時<b>胸骨最下端</b>，也就是心窩正上方、兩側肋骨在胸前會合的地方',''],
+          ['坐<b>沒有椅背、沒有扶手</b>的椅子，雙手<b>垂在身體兩側</b>；穿<b>貼身、素色</b>上衣',''],
+        ])+`<div class="rec-act"><button class="btn primary big" id="recNext" disabled>開始，之後全程聽語音</button><button class="linkbtn" id="selfWhy" type="button">為什麼這樣擺</button></div>`;
       } else if(r.page==='rest'){
-        const sec=r.first?120:60;
-        h+=`<h2 class="rec-title">${r.first?'先安靜坐著，放鬆':'休息一下'}</h2><p class="rec-lead">${r.first?'剛走動完呼吸會比較快，先坐好、不說話，等呼吸平穩。':'下一段是'+escapeHtml(CSHORT[r.cond])+(r.cond==='slow'?'：跟著聲音，每分鐘 10 次。':r.cond==='fast'?'：跟著聲音，每分鐘 20 次。':'。')}</p>
-          <div class="rec-timer" id="recTimer">${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}</div>`+act('下一步：錄影','倒數結束後才能按');
+        const sec=r.redo?60:r.first?120:60;
+        h=top+`<h2 class="rec-title">${r.redo?'這一段要重錄，先休息':r.first?'坐好，安靜放鬆':'休息一下'}</h2>
+          <p class="rec-lead">${r.first?'走到椅子坐好，不說話。時間到手機會自動開始錄影。':'下一段：'+escapeHtml(CSHORT[r.cond])+(r.cond==='slow'?'，跟著聲音每分鐘 10 次。':r.cond==='fast'?'，跟著聲音每分鐘 20 次。':'，照平常呼吸。')+'時間到會自動開始。'}</p>
+          <div class="rec-timer" id="recTimer" aria-live="polite">${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}</div>
+          <div class="rec-act"><button class="btn big" id="selfQuit">結束檢測</button></div>`;
       } else if(r.page==='cam'){
-        h+=`<h2 class="rec-title">錄影：${escapeHtml(CSHORT[r.cond])}</h2><p class="rec-lead">按下按鈕後回到椅子坐好，手機會用聲音帶你：</p>
-          <ul class="rec-list"><li class="it"><span>位置正確時框線變綠，自動倒數 3 秒</span></li><li class="it"><span>先<b>憋氣 5 秒</b>，標出開始點</span></li>
-          <li class="it"><span>錄 <b>60 秒</b>${r.cond==='slow'||r.cond==='fast'?`，跟著節拍：高音吸氣、低音吐氣`:'，照平常呼吸'}，不要說話</span></li></ul>
-          <div class="rec-act"><button class="btn primary big" id="recStart">打開相機開始</button></div>`;
+        h=top+`<h2 class="rec-title">錄影：${escapeHtml(CSHORT[r.cond])}</h2><p class="rec-lead">按下後回到椅子坐好，手機會用聲音帶你：框線變綠自動倒數，先憋氣 5 秒，再錄 60 秒。</p>
+          <div class="rec-act"><button class="btn primary big" id="recStart">打開相機開始</button><button class="btn big" id="selfQuit" style="margin-top:8px;width:100%">結束檢測</button></div>`;
       }
       el.innerHTML=h;
       const boxes=[...el.querySelectorAll('.rec-list input[type=checkbox]')], nb=$('#recNext');
       if(nb && boxes.length){ const upd=()=>{ nb.disabled=!boxes.every(b=>b.checked); }; boxes.forEach(b=>b.onchange=upd); upd(); }
-      if(nb) nb.onclick=()=>{ r.page= r.page==='prep'?'rest':'cam'; this.recRender(); window.scrollTo(0,0); };
-      if(r.page==='rest'){ const end=Date.now()+(r.first?120:60)*1000;
+      if(nb) nb.onclick=async()=>{ nb.disabled=true; nb.textContent='準備中…'; await this.selfUnlock(); r.page='rest'; this.recRender(); };
+      const why=$('#selfWhy'); if(why) why.onclick=()=>showInfo('為什麼這樣擺',`<ul><li>坐著量比站著準，站著身體會微微晃動（Romano et al., 2021）。</li><li>距離約 1.2 公尺：坐姿相機量呼吸的研究用這個距離（Massaroni et al., 2019）。</li><li>寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）。</li><li>手放在大腿上，前臂會擋住肚子，量不到（本專題預錄試測）。</li><li>鏡頭對準下胸，胸口和肚子在畫面裡才不會變形；相機會再自動檢查高度（本專題規定）。</li></ul>`);
+      const q=$('#selfQuit'); if(q) q.onclick=()=>this.selfQuit();
+      if(r.page==='rest'){ const sec=r.redo?60:r.first?120:60, end=Date.now()+sec*1000, said={};
+        say(r.redo?'這一段畫面不清楚，休息一分鐘後重錄。請身體不要動，雙手垂在兩側。':r.first?'請走到椅子坐好，安靜放鬆兩分鐘。時間到會自動開始錄影。':'這一段完成了，休息一分鐘。下一段是'+CSHORT[r.cond]+(r.cond==='slow'?'，請跟著聲音，高音吸氣，低音吐氣。':r.cond==='fast'?'，速度比較快，請跟著聲音，高音吸氣，低音吐氣。':'。'));
         this.restTimer=setInterval(()=>{ const left=Math.max(0,Math.ceil((end-Date.now())/1000)), t=$('#recTimer'); if(!t){ clearInterval(this.restTimer); return; }
-          t.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0'); if(left<=0){ clearInterval(this.restTimer); nb.disabled=false; try{ navigator.vibrate&&navigator.vibrate(200); }catch(e){} } },250); }
+          t.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+          const cue={60:'還有一分鐘',30:'還有三十秒',10:'還有十秒，準備開始',3:'三',2:'二',1:'一'}[left];
+          if(cue && !said[left] && left<sec){ said[left]=1; say(cue); }
+          if(left<=0){ clearInterval(this.restTimer); try{ navigator.vibrate&&navigator.vibrate(200); }catch(e){} r.page='cam'; this.recRender(); capStart(1); } },250); }
       const st=$('#recStart'); if(st) st.onclick=()=>{ metroUnlock(); capStart(1); };
       return;
     }
@@ -2638,7 +2720,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
         ['受測者穿<b>貼身、素色</b>上衣','寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）','noimu'],
         ['受測者<b>側坐</b>，右肩朝向鏡頭；椅高調到<b>大腿與地面平行、雙腳平踩</b>','坐姿量呼吸頻率比站姿準，站著身體會微微晃動（Romano et al., 2021）'],
         ['受測者<b>坐直、背不靠任何東西</b>，屁股坐在椅面中間，三段錄影都維持同一個坐姿','姿勢會改變胸口和肚子各動多少（Verschakelen &amp; Demedts, 1995），所以全程固定（本專題規定）'],
-        ['鏡頭高度對準受測者的<b>肩膀和髖部中間點</b>（約下胸）','本專題規定；錄影時系統會再自動檢查'],
+        ['鏡頭高度對準受測者的<b>下胸</b>：胸骨最下端，也就是心窩正上方、兩側肋骨在胸前會合的地方（約在肩膀和髖部的正中間）','本專題規定；錄影時系統會再自動檢查'],
         ['受測者坐好後，在 App 看 <b>Mag Norm</b>：在 1 附近、變動不超過 ±0.2','超出代表附近有磁場干擾，先移開鐵製物品（Movella DOT 使用手冊）','imu'],
         ['受測者<b>雙手自然垂放在身體兩側</b>，不要放在大腿上','手放在大腿上時，前臂在側面畫面會擋住肚子前緣，腹部量不到（2026-12-06 預錄試測；本專題規定）']])+act('下一步：休息','全部打勾後才能按');
     } else if(r.page==='rest'){
@@ -2695,6 +2777,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     if(m==='detail') this.renderDetail();
     if(m==='report') this.renderReport();
     if(m!=='count' && this.countState && this.countState.video){ try{ this.countState.video.pause(); }catch(e){} }
+    fitMode();
   },
   renderHome(){
     if(!$('#hubTest')) return;
@@ -2772,6 +2855,14 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     }
     const go=$('#wzGo'); if(go && !(w.method==='import' && w.step==='go')) go.onclick=()=>{ if(w.method==='phone') this.startPhone(w.subj,w.cond); else { this.target={subj:w.subj,cond:w.cond}; location.hash=w.method; } };
   },
+  async selfUnlock(){
+    metroUnlock(); say('好，開始了。');
+    try{ const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}); st.getTracks().forEach(t=>t.stop()); }catch(e){}
+    await this.keepAwake();
+  },
+  async keepAwake(){ try{ if(navigator.wakeLock && !(this.selfWake&&!this.selfWake.released)) this.selfWake=await navigator.wakeLock.request('screen'); }catch(e){ this.selfWake=null; } },
+  releaseAwake(){ try{ this.selfWake&&this.selfWake.release(); }catch(e){} this.selfWake=null; },
+  selfQuit(){ clearInterval(this.restTimer); if(cap.running) capStop(true); try{ speechSynthesis.cancel(); }catch(e){} this.rec=null; this.releaseAwake(); location.hash=''; setMode(''); },
   startSelf(){ const d=new Date(), z=n=>String(n).padStart(2,'0');
     const sid=`self-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}${z(d.getHours())}${z(d.getMinutes())}`;
     this.preset={subj:sid, cond:'natural', self:true, first:true, page:'prep'}; if(location.hash==='#cap') this.applyPreset(); else location.hash='cap'; },
@@ -2779,16 +2870,14 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const r0=this.rec, sj=r0.subj, c=r0.cond, v=cap.rec.side, a=R.side, box=$('#capDone');
     const b=a&&a.br&&!a.br.error?a.br:null, num=x=>isF(x)?+x.toFixed(4):null, okPct=v?v.okPct:0;
     const bad=!b || okPct<70;
-    if(bad){ box.innerHTML=this.recHead('done')+`<h2 class="rec-title">這一段要重錄</h2><p class="rec-lead">${!b?'沒有抓到穩定的呼吸。':'畫面裡常常找不到你的輪廓（有效畫面 '+fmt(okPct,0)+'%）。'}請確認：身體不要動、不要說話、雙手垂在兩側、背景和衣服顏色不同。</p>
-        <div class="rec-act"><button class="btn primary big" id="svRedo">重錄這一段</button></div>`;
-      $('#svRedo').onclick=()=>{ this.preset={subj:sj, cond:c, self:true, page:'cam'}; this.applyPreset(); }; window.scrollTo(0,0); return; }
+    if(bad){ box.hidden=true; this.preset={subj:sj, cond:c, self:true, page:'rest', redo:true}; this.applyPreset(); return; }
     const rec=getRec(sj,c);
     rec.phone={rr:num(b.rr), phase:num(b.phase), rcPct:num(a.rcPct), nBreaths:b.breaths.length, okPct:num(okPct), self:true, savedAt:new Date().toISOString(), winSec:CAP_DUR};
     try{ await IDB.put('blobs', rec.id+'_cap', resampleCap(v)); await putRec(rec); }
     catch(e){ box.innerHTML=`<p class="msg-bad">沒有存到：${escapeHtml(e.message||String(e))}。可能是手機空間不足。</p>`; return; }
     const i=SELF_CONDS.indexOf(c), next=SELF_CONDS[i+1];
-    if(next){ box.hidden=true; this.preset={subj:sj, cond:next, self:true, page:'rest'}; this.applyPreset(); speak('這一段完成了，先休息一分鐘'); }
-    else { this.selfView=sj; this.rec=null; speak('三段都完成了，請看結果'); location.hash='self'; }
+    if(next){ box.hidden=true; this.preset={subj:sj, cond:next, self:true, page:'rest'}; this.applyPreset(); }
+    else { this.selfView=sj; this.rec=null; this.releaseAwake(); say('三段都完成了，請回到手機看結果。'); location.hash='self'; }
   },
   selfSessions(){ const m={}; for(const r of Object.values(REC)) if(/^self-/.test(r.subj||'') && r.phone) (m[r.subj]=m[r.subj]||{})[r.cond]=r; return Object.entries(m).sort((x,y)=>y[0].localeCompare(x[0])); },
   selfDate(sid){ const t=sid.slice(5); return `${+t.slice(4,6)} 月 ${+t.slice(6,8)} 日 ${t.slice(8,10)}:${t.slice(10,12)}`; },
@@ -2796,37 +2885,43 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const el=$('#selfList'); if(!el) return;
     const st=$('#selfStart'); if(st) st.onclick=()=>this.startSelf();
     const L=this.selfSessions().filter(([,c])=>c.natural).slice(0,5);
-    el.innerHTML= L.length ? `<h3>之前的結果</h3>`+L.map(([sid,c])=>{ const p=c.natural.phone; return `<button class="self-item" data-sid="${escapeHtml(sid)}"><span>${escapeHtml(this.selfDate(sid))}</span><b>${fmt(p.rr,0)} 次／分・胸口 ${fmt(p.rcPct,0)}%</b></button>`; }).join('') : '';
+    el.innerHTML= L.length ? `<h3>之前的結果</h3><div class="ruled">`+L.map(([sid,c])=>{ const p=c.natural.phone; return `<button class="self-item" data-sid="${escapeHtml(sid)}"><span>${escapeHtml(this.selfDate(sid))}</span><b>${fmt(p.rr,0)} 次／分，胸口 ${fmt(p.rcPct,0)}%</b></button>`; }).join('')+'</div>' : '';
     el.querySelectorAll('[data-sid]').forEach(b=>b.onclick=()=>{ this.selfView=b.dataset.sid; location.hash='self'; });
   },
   async renderSelf(){
     const el=$('#selfBody'), sid=this.selfView; if(!sid){ location.hash=''; return; }
     const C={}; for(const c of SELF_CONDS){ const r=REC[recId(sid,c)]; if(r&&r.phone) C[c]=r.phone; }
-    const p=C.natural||C[SELF_CONDS.find(c=>C[c])]; if(!p){ el.innerHTML='<p>找不到這次的結果。</p>'; return; }
+    const p=C.natural||C[SELF_CONDS.find(c=>C[c])]; if(!p){ el.innerHTML='<p>找不到這次的結果。</p><div class="self-acts"><button class="btn primary big" id="selfHome">回首頁</button></div>'; $('#selfHome').onclick=()=>{ location.hash=''; }; return; }
     const ch=isF(p.rcPct)?Math.round(p.rcPct):null;
     const sync=!isF(p.phase)?'—':p.phase>90?'方向相反':p.phase>40?'不太同步':'幾乎同步';
-    let h=`<h2>你的呼吸</h2><p class="small">${escapeHtml(this.selfDate(sid))}・以自然呼吸那一段為主</p>
-      <div class="ans"><div class="q">一分鐘呼吸幾次？</div><div class="a">${fmt(p.rr,0)} 次</div><div class="n">研究中健康運動族群坐著休息約 15.4 ± 3.5 次（Smyth et al., 2022）。只是參考，不判斷快慢。</div></div>
-      <div class="ans"><div class="q">起伏在胸口還是肚子？</div><div class="a">胸口 ${ch??'—'}%・肚子 ${ch===null?'—':100-ch}%</div>
-        ${ch!==null?`<div class="split" role="img" aria-label="胸口 ${ch}%，肚子 ${100-ch}%"><i style="width:${ch}%;background:var(--chest-c)"></i><i style="width:${100-ch}%;background:var(--belly-c)"></i></div>`:''}
-        <div class="n">量的是側面輪廓的起伏，不是吸進多少空氣；還沒驗證，只描述、不判斷好壞。</div></div>
-      <div class="ans"><div class="q">胸口和肚子有沒有一起動？</div><div class="a">${sync}（${fmt(p.phase,0)}°）</div><div class="n">0° 是完全一起動，超過 90° 是一個往外、一個往內。健康年輕人坐著自然呼吸的中位數約 22.6°（Chen et al., 2015）。</div></div>
-      <div class="ans wave-box"><div class="q">你的 15 秒呼吸</div><div id="selfWave"><p class="small">載入中…</p></div><div class="legend"><span><i style="background:var(--chest-c)"></i>胸口</span><span><i style="background:var(--belly-c)"></i>肚子</span></div></div>
-      <h3>三種節奏比一比</h3><div class="tablewrap"><table><tr><th>節奏</th><th>次／分</th><th>胸口</th><th>同步</th></tr>${SELF_CONDS.map(c=>{ const q=C[c]; return `<tr><td>${CSHORT[c]}</td><td>${q?fmt(q.rr,0):'—'}</td><td>${q&&isF(q.rcPct)?fmt(q.rcPct,0)+'%':'—'}</td><td>${q?fmt(q.phase,0)+'°':'—'}</td></tr>`; }).join('')}</table></div>
-      <p class="disclaimer"><svg class="ico"><use href="#i-info"/></svg><span>這是胸廓動作的描述，<b>不是診斷</b>。有呼吸不舒服的情況，請找醫師或專業人員。</span></p>
-      <div class="act"><button class="btn primary big" id="selfAgain">再測一次</button><button class="btn big" data-go2="">回首頁</button></div>
-      <details style="margin-top:14px"><summary class="small">刪除這次結果</summary><button class="btn" id="selfDel">確定刪除（不能復原）</button></details>`;
-    el.innerHTML=h;
+    el.innerHTML=`<div class="self-top"><h2>你的呼吸</h2><button class="linkbtn" id="selfWhy2" type="button">數字怎麼看</button></div>
+      <p class="small" style="margin:0">${escapeHtml(this.selfDate(sid))}，自然呼吸那一段</p>
+      <div class="ans3 ruled">
+        <div class="ans"><div class="q">一分鐘呼吸幾次</div><div class="a">${fmt(p.rr,0)} 次</div></div>
+        <div class="ans"><div class="q">起伏在胸口還是肚子</div><div class="a">胸口 ${ch??'—'}%，肚子 ${ch===null?'—':100-ch}%</div>
+          ${ch!==null?`<div class="split" role="img" aria-label="胸口 ${ch}%，肚子 ${100-ch}%"><i style="width:${ch}%;background:var(--chest-c)"></i><i style="width:${100-ch}%;background:var(--belly-c)"></i></div>`:''}</div>
+        <div class="ans"><div class="q">胸口和肚子有沒有一起動</div><div class="a">${sync}（${fmt(p.phase,0)}°）</div></div>
+      </div>
+      <div class="ans wave-box paper"><div class="legend"><span><i style="background:var(--chest-c)"></i>胸口</span><span><i style="background:var(--belly-c)"></i>肚子</span><span>15 秒</span></div><div id="selfWave"></div></div>
+      <table class="cmp"><tr><th>節奏</th><th>次／分</th><th>胸口</th><th>同步</th></tr>${SELF_CONDS.map(c=>{ const q=C[c]; return `<tr><td>${CSHORT[c]}</td><td>${q?fmt(q.rr,0):'—'}</td><td>${q&&isF(q.rcPct)?fmt(q.rcPct,0)+'%':'—'}</td><td>${q?fmt(q.phase,0)+'°':'—'}</td></tr>`; }).join('')}</table>
+      <p class="small" style="margin:0">描述胸廓動作，不是診斷。</p>
+      <div class="self-acts"><button class="btn big" id="selfHome">回首頁</button><button class="btn primary big" id="selfAgain">再測一次</button></div>`;
     $('#selfAgain').onclick=()=>this.startSelf();
-    el.querySelector('[data-go2]').onclick=()=>{ location.hash=''; };
-    $('#selfDel').onclick=async()=>{ for(const c of SELF_CONDS){ const id=recId(sid,c); try{ await IDB.del('records',id); await IDB.del('blobs',id+'_cap'); }catch(e){} delete REC[id]; } location.hash=''; };
+    $('#selfHome').onclick=()=>{ location.hash=''; };
+    $('#selfWhy2').onclick=()=>{ showInfo('數字怎麼看',`<ul>
+      <li><b>呼吸次數</b>：研究中健康運動族群坐著休息約 15.4 ± 3.5 次／分（Smyth et al., 2022）。只是參考，不判斷快慢。</li>
+      <li><b>胸口和肚子的比例</b>：量的是側面輪廓的起伏，不是吸進多少空氣；還沒驗證，只描述、不判斷好壞。</li>
+      <li><b>同步</b>：0° 是完全一起動，超過 90° 是一個往外、一個往內。健康年輕人坐著自然呼吸的中位數約 22.6°（Chen et al., 2015）。</li>
+      <li>有呼吸不舒服的情況，請找醫師或專業人員。</li></ul>
+      <p><button class="btn" id="selfDel" style="width:100%">刪除這次結果（不能復原）</button></p>`);
+      $('#selfDel').onclick=async()=>{ for(const c of SELF_CONDS){ const id=recId(sid,c); try{ await IDB.del('records',id); await IDB.del('blobs',id+'_cap'); await IDB.del('blobs',id+'_video'); }catch(e){} delete REC[id]; } hideInfo(); location.hash=''; }; };
     try{ const c0=C.natural?'natural':SELF_CONDS.find(c=>C[c]); const data=await IDB.get('blobs', recId(sid,c0)+'_cap'); const a=data&&analyzeView('side',data);
       const box=$('#selfWave'); if(!box) return;
       if(!a||!a.RC){ box.innerHTML='<p class="small">沒有曲線資料。</p>'; return; }
       const fps=a.fps, i0=Math.min(Math.round(5*fps), Math.max(0,a.RC.length-15*fps)), n=Math.min(Math.round(15*fps), a.RC.length-i0);
-      const R=a.RC.slice(i0,i0+n), A=a.AB.slice(i0,i0+n), mx=Math.max(...R.map(Math.abs),...A.map(Math.abs))||1, W=320, H=120;
-      const path=(x,off)=>x.map((v,j)=>(j?'L':'M')+(j/(n-1)*W).toFixed(1)+' '+(off - v/mx*26).toFixed(1)).join('');
-      box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="胸口和肚子 15 秒的起伏曲線"><path d="${path(R,32)}" fill="none" stroke="var(--chest-c)" stroke-width="2.5"/><path d="${path(A,88)}" fill="none" stroke="var(--belly-c)" stroke-width="2.5"/></svg>`;
+      const R=a.RC.slice(i0,i0+n), A=a.AB.slice(i0,i0+n), mx=Math.max(...R.map(Math.abs),...A.map(Math.abs))||1, W=320, H=100;
+      const path=(x,off)=>x.map((v,j)=>(j?'L':'M')+(j/(n-1)*W).toFixed(1)+' '+(off - v/mx*22).toFixed(1)).join('');
+      box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="胸口和肚子 15 秒的起伏曲線"><path d="${path(R,27)}" fill="none" stroke="var(--chest-c)" stroke-width="2.2" vector-effect="non-scaling-stroke"/><path d="${path(A,73)}" fill="none" stroke="var(--belly-c)" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>`;
     }catch(e){ const box=$('#selfWave'); if(box) box.innerHTML='<p class="small">曲線載入失敗。</p>'; }
   },
   async runImport(sj,c,file,lead,log){
@@ -2857,7 +2952,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     if($('#subjId')) $('#subjId').value=p.subj;
     $('#capSetup').hidden=false; $('#capShoot').hidden=true; $('#capDone').hidden=true; $('#results').hidden=true;
     setStepper(0);
-    if(p.self){ this.rec={subj:p.subj, cond:p.cond, self:true, first:!!p.first, page:p.page||'rest'}; this.recRender(); requestAnimationFrame(()=>window.scrollTo(0,0)); return; }
+    if(p.self){ this.rec={subj:p.subj, cond:p.cond, self:true, first:!!p.first, redo:!!p.redo, page:p.page||'rest'}; fitMode(); this.recRender(); requestAnimationFrame(()=>window.scrollTo(0,0)); return; }
     const first=!this.readySubj[p.subj] && !EXP_ALL.some(c=>{ const r=REC[recId(p.subj,c)]; return r&&r.phone; });
     this.rec={subj:p.subj, cond:p.cond, first, page: first?'info':'rest'};
     this.recRender();
