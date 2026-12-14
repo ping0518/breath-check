@@ -433,6 +433,22 @@ body.pv-shell{background:var(--card-2);min-height:100vh;margin:0}
 .pc-url{font:600 15px/1.5 ui-monospace,Consolas,monospace;user-select:all;overflow-wrap:anywhere;margin-top:6px}
 
 .res-code textarea{width:100%;font:12px/1.4 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+
+.home-wave{display:block;width:100%;max-width:420px;height:auto;margin:4px auto 14px}
+.home-go{width:100%;margin-bottom:18px}
+:root{--chest-c:#d2553e;--belly-c:#0e8a9b}
+.self-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 14px;margin:6px 0;border:1px solid var(--line,#ddd);border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.self-item b{white-space:nowrap}
+.ans{border:1px solid var(--line,#ddd);border-radius:14px;padding:14px 16px;margin:12px 0}
+.ans .q{font-size:14px;opacity:.75}
+.ans .a{font-size:26px;font-weight:700;line-height:1.25;margin:2px 0 4px}
+.ans .n{font-size:14px;opacity:.8;line-height:1.55}
+.split{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:8px 0 6px}
+.split i{display:block}
+.wave-box svg{width:100%;height:120px;display:block}
+.legend{display:flex;gap:16px;font-size:14px;opacity:.85}
+.legend i{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.prep-fig{width:100%;height:auto;display:block;margin:6px 0 10px}
 </style>
 </head>
 <body>
@@ -487,16 +503,30 @@ body.pv-shell{background:var(--card-2);min-height:100vh;margin:0}
 
   <section id="home" data-modes="home">
     <div class="home-head">
-      <h1>呼吸檢測</h1>
-      <p class="lead">手機從側面錄影，和人工計數比較呼吸頻率，並記錄胸腹相位角。點一個項目，網站會一步一步帶你做。</p>
+      <h1>了解你的呼吸</h1>
+      <p class="lead">手機從側面錄 3 段、每段 1 分鐘的呼吸，告訴你：一分鐘呼吸幾次、起伏在胸口還是肚子、胸口和肚子有沒有一起動。</p>
+    </div>
+    <svg class="home-wave" viewBox="0 0 320 110" aria-hidden="true"><path d="M8 62 C40 14,72 14,104 62 S168 110,200 62 S264 14,312 50" fill="none" stroke="var(--chest-c)" stroke-width="6" stroke-linecap="round"/><path d="M8 80 C40 46,72 46,104 80 S168 112,200 80 S264 46,312 70" fill="none" stroke="var(--belly-c)" stroke-width="6" stroke-linecap="round"/></svg>
+    <button class="btn primary big home-go" id="selfStart">開始檢測・約 6 分鐘</button>
+    <div id="selfList"></div>
+    <p class="disclaimer"><svg class="ico"><use href="#i-info"/></svg><span>結果只存在這支手機裡，影片不會上傳。這是胸廓動作的描述，<b>不是診斷工具</b>。</span></p>
+    <button class="btn ghost" data-go="research">組員收資料：研究模式</button>
+  </section>
+
+  <section id="research" data-modes="research">
+    <div class="home-head">
+      <h2>研究模式</h2>
+      <p class="lead">組員收資料用：S1–S5 錄影、人工計數、一致性報告。點一個項目，網站會一步一步帶你做。</p>
     </div>
     <div class="hub">
       <button class="hub-btn" data-go="test"><span class="ic"><svg class="ico"><use href="#i-cam"/></svg></span><b>測試</b><span class="d">手機錄影、人工計數</span><span class="st" id="hubTest"></span></button>
       <button class="hub-btn" data-go="data"><span class="ic"><svg class="ico"><use href="#i-gauge"/></svg></span><b>數據</b><span class="d">看每一次測試的分析結果</span><span class="st" id="hubData"></span></button>
       <button class="hub-btn" data-go="report" id="hubReportBtn"><span class="ic"><svg class="ico"><use href="#i-report"/></svg></span><b>報告</b><span class="d">全部測完後的一致性分析</span><span class="st" id="hubReport"></span></button>
     </div>
-    <p class="disclaimer"><svg class="ico"><use href="#i-info"/></svg><span>資料只存在這支手機的瀏覽器裡，影片不會上傳。換手機或清除瀏覽資料會不見，請在「報告」頁定期備份。本工具<b>不是診斷工具</b>。</span></p>
+    <p class="disclaimer"><svg class="ico"><use href="#i-info"/></svg><span>資料只存在這支手機的瀏覽器裡，影片不會上傳。換手機或清除瀏覽資料會不見，請在「報告」頁定期備份。</span></p>
   </section>
+
+  <section class="card" id="selfCard" data-modes="self"><div id="selfBody"></div></section>
 
   <section class="card" id="testCard" data-modes="test"><div id="testBody"></div></section>
 
@@ -2433,7 +2463,7 @@ document.addEventListener('visibilitychange',()=>{
 renderSetup(); setStepper(0);
 
 // ===================== 頁面模式（首頁／引導拍攝／上傳／練習） =====================
-const MODE_TITLE={test:'測試', cap:'測試・手機錄影', belt:'測試・上傳 IMU', count:'測試・人工計數', data:'數據', detail:'數據・這一次的分析', report:'報告', upload:'上傳影片分析', live:'呼吸練習（即時回饋）'};
+const MODE_TITLE={research:'研究模式', self:'你的呼吸', test:'測試', cap:'測試・手機錄影', belt:'測試・上傳 IMU', count:'測試・人工計數', data:'數據', detail:'數據・這一次的分析', report:'報告', upload:'上傳影片分析', live:'呼吸練習（即時回饋）'};
 let curMode='home';
 // 電腦／筆電鏡頭多半無法設定或維持 30 fps，也難架到胸口高度 → 錄影類功能建議用手機
 // 電腦預覽：在本機（直接開檔案或 localhost）用電腦打開時，把網站放進手機尺寸的框裡預覽；上線後的 https 網址在電腦上一律擋下
@@ -2459,14 +2489,14 @@ function setMode(m){
   curMode=m;
   document.querySelectorAll('[data-modes]').forEach(el=>el.classList.toggle('off', !el.dataset.modes.split(' ').includes(m)));
   $('#modebar').classList.toggle('off', m==='home');
-  $('#modeTitle').textContent=MODE_TITLE[m]||'';
+  $('#modeTitle').textContent= (m==='cap' && window.EXP && ((EXP.preset&&EXP.preset.self)||(EXP.rec&&EXP.rec.self))) ? '呼吸檢測' : (MODE_TITLE[m]||'');
   renderPcWarn(m);
   if(window.EXP) EXP.onMode(m);
   window.scrollTo(0,0);
   requestAnimationFrame(()=>redraws.forEach(f=>f()));
 }
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ location.hash=b.dataset.go; });
-$('#goHome').onclick=()=>{ location.hash=''; };
+$('#goHome').onclick=()=>{ const selfFlow=curMode==='self'||(curMode==='cap'&&window.EXP&&EXP.rec&&EXP.rec.self); location.hash= (curMode==='research'||selfFlow) ? '' : 'research'; };
 $('#brandHome').onclick=()=>{ location.hash=''; };
 
 
@@ -2532,9 +2562,15 @@ async function saveCapture(R){
 }
 
 // ===================== 實驗模組 =====================
+const PREP_FIG=`<svg class="prep-fig" viewBox="0 0 260 150" role="img" aria-label="側面示意：坐沒有椅背的椅子，雙手垂在兩側，手機在腳架上距離約 1.2 公尺"><rect width="260" height="150" rx="14" fill="currentColor" opacity=".06"/><line x1="14" y1="132" x2="246" y2="132" stroke="currentColor" opacity=".3" stroke-width="2"/><rect x="34" y="96" width="44" height="7" rx="3" fill="currentColor" opacity=".45"/><line x1="40" y1="103" x2="40" y2="132" stroke="currentColor" opacity=".45" stroke-width="4"/><line x1="72" y1="103" x2="72" y2="132" stroke="currentColor" opacity=".45" stroke-width="4"/><circle cx="58" cy="30" r="12" fill="currentColor"/><path d="M50 44 h18 l4 52 h-26 z" fill="var(--chest-c)"/><path d="M60 46 l2 44" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M48 96 h40 v8 h-40 z M84 100 l4 32" stroke="currentColor" stroke-width="7" stroke-linecap="round" fill="currentColor"/><rect x="196" y="58" width="14" height="24" rx="3" fill="var(--belly-c)"/><line x1="203" y1="82" x2="190" y2="132" stroke="currentColor" opacity=".45" stroke-width="3"/><line x1="203" y1="82" x2="216" y2="132" stroke="currentColor" opacity=".45" stroke-width="3"/><line x1="84" y1="142" x2="190" y2="142" stroke="var(--belly-c)" stroke-width="2"/><text x="137" y="138" text-anchor="middle" font-size="13" fill="var(--belly-c)" font-weight="700">約 1.2 公尺（兩大步）</text></svg>`;
+const SELF_CONDS=['natural','slow','fast'], SELF_STEPS=[['prep','準備'],['rest','放鬆'],['cam','錄影'],['done','結果']];
 const REC_STEPS=[['info','資料'],['equip','器材'],['setup','架設'],['rest','休息'],['belt','IMU'],['cam','錄影'],['done','完成']].filter(x=>USE_IMU||x[0]!=='belt');
 const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, countState:null, rec:null, readySubj:{}, restTimer:null,
-  recHead(page){ const r=this.rec||{}, k=REC_STEPS.findIndex(x=>x[0]===page);
+  recHead(page){ const r=this.rec||{};
+    if(r.self){ const S=SELF_STEPS, k=S.findIndex(x=>x[0]===page), i=SELF_CONDS.indexOf(r.cond);
+      return `<div class="rec-head"><div class="rec-who">第 ${i+1} 段，共 3 段・${escapeHtml(CSHORT[r.cond]||'')}${r.cond==='slow'?'（每分鐘 10 次）':r.cond==='fast'?'（每分鐘 20 次）':''}</div>
+      <ol class="rec-steps">${S.map((x,j)=>`<li class="${j===k?'on':j<k?'done':''}">${x[1]}</li>`).join('')}</ol></div>`; }
+    const k=REC_STEPS.findIndex(x=>x[0]===page);
     return `<div class="rec-head"><div class="rec-who">${escapeHtml(r.subj||'')}・${escapeHtml(CSHORT[r.cond]||'')}${r.cond==='slow'?'（每分鐘 10 次）':r.cond==='fast'?'（每分鐘 20 次）':''}</div>
       <ol class="rec-steps">${REC_STEPS.map((x,i)=>`<li class="${i===k?'on':i<k?'done':''}">${x[1]}</li>`).join('')}</ol></div>`; },
   recRender(){
@@ -2543,6 +2579,32 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const chk=(items)=>`<ul class="rec-list">${items.filter(x=>x[2]==='imu'?USE_IMU:x[2]==='noimu'?!USE_IMU:true).map(([t,src])=>`<li><label><input type="checkbox"><span>${t}${src?`<small>${src}</small>`:''}</span></label></li>`).join('')}</ul>`;
     const act=(label,hint)=>`<div class="rec-act"><button class="btn primary big" id="recNext" disabled>${label}</button>${hint?`<div class="hint">${hint}</div>`:''}</div>`;
     let h=this.recHead(r.page);
+    if(r.self){
+      if(r.page==='prep'){
+        h+=`<h2 class="rec-title">這樣擺</h2>${PREP_FIG}`+chk([
+          ['手機<b>直放</b>在腳架上，鏡頭對著你的<b>側面</b>，離椅子約<b>兩大步</b>（1.2 公尺）','坐姿相機量呼吸研究使用約 1.2 公尺（Massaroni et al., 2019）'],
+          ['坐<b>沒有椅背、沒有扶手</b>的椅子，坐直，雙手<b>垂在身體兩側</b>','站著身體會晃，量不準（Romano et al., 2021）；手放大腿上會擋住肚子'],
+          ['穿<b>貼身、素色</b>上衣，背後是素色牆，光線從前面或上面照','寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）']])+act('下一步：先放鬆 2 分鐘','三項都確認後才能按')+`<p class="small">鏡頭高度、有沒有側面、手的位置，等一下相機會自動檢查。</p>`;
+      } else if(r.page==='rest'){
+        const sec=r.first?120:60;
+        h+=`<h2 class="rec-title">${r.first?'先安靜坐著，放鬆':'休息一下'}</h2><p class="rec-lead">${r.first?'剛走動完呼吸會比較快，先坐好、不說話，等呼吸平穩。':'下一段是'+escapeHtml(CSHORT[r.cond])+(r.cond==='slow'?'：跟著聲音，每分鐘 10 次。':r.cond==='fast'?'：跟著聲音，每分鐘 20 次。':'。')}</p>
+          <div class="rec-timer" id="recTimer">${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}</div>`+act('下一步：錄影','倒數結束後才能按');
+      } else if(r.page==='cam'){
+        h+=`<h2 class="rec-title">錄影：${escapeHtml(CSHORT[r.cond])}</h2><p class="rec-lead">按下按鈕後回到椅子坐好，手機會用聲音帶你：</p>
+          <ul class="rec-list"><li class="it"><span>位置正確時框線變綠，自動倒數 3 秒</span></li><li class="it"><span>先<b>憋氣 5 秒</b>，標出開始點</span></li>
+          <li class="it"><span>錄 <b>60 秒</b>${r.cond==='slow'||r.cond==='fast'?`，跟著節拍：高音吸氣、低音吐氣`:'，照平常呼吸'}，不要說話</span></li></ul>
+          <div class="rec-act"><button class="btn primary big" id="recStart">打開相機開始</button></div>`;
+      }
+      el.innerHTML=h;
+      const boxes=[...el.querySelectorAll('.rec-list input[type=checkbox]')], nb=$('#recNext');
+      if(nb && boxes.length){ const upd=()=>{ nb.disabled=!boxes.every(b=>b.checked); }; boxes.forEach(b=>b.onchange=upd); upd(); }
+      if(nb) nb.onclick=()=>{ r.page= r.page==='prep'?'rest':'cam'; this.recRender(); window.scrollTo(0,0); };
+      if(r.page==='rest'){ const end=Date.now()+(r.first?120:60)*1000;
+        this.restTimer=setInterval(()=>{ const left=Math.max(0,Math.ceil((end-Date.now())/1000)), t=$('#recTimer'); if(!t){ clearInterval(this.restTimer); return; }
+          t.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0'); if(left<=0){ clearInterval(this.restTimer); nb.disabled=false; try{ navigator.vibrate&&navigator.vibrate(200); }catch(e){} } },250); }
+      const st=$('#recStart'); if(st) st.onclick=()=>{ metroUnlock(); capStart(1); };
+      return;
+    }
     if(r.page==='info'){
       const cur=SUBJ_INFO[r.subj]||{};
       h+=`<h2 class="rec-title">受測者資料</h2><p class="rec-lead">三項都要填，寫進報告的受測者描述。</p>
@@ -2617,11 +2679,14 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     capStop(true);
     $('#capDone').hidden=false; $('#capDone').innerHTML=this.recHead('done')+'<p class="rec-lead">分析中，請稍候…</p>';
     setTimeout(()=>{ const R={}; for(const v of CAP_VIEWS){ const r=cap.rec[v]; if(r) R[v]=analyzeView(v, resampleCap(r)); }
+      if(this.rec.self){ this.saveSelf(R); return; }
       render(R); saveCapture(R); window.scrollTo(0,0); }, 50);
   },
   onMode(m){
     if(document.body.classList.contains('pv-shell')) return;
-    if(m==='home') this.renderHome();
+    if(m==='home') this.renderSelfHome();
+    if(m==='research') this.renderHome();
+    if(m==='self') this.renderSelf();
     if(m==='test') this.renderTest();
     if(m==='cap' && this.preset) this.applyPreset();
     if(m==='belt') this.renderBelt();
@@ -2707,6 +2772,63 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     }
     const go=$('#wzGo'); if(go && !(w.method==='import' && w.step==='go')) go.onclick=()=>{ if(w.method==='phone') this.startPhone(w.subj,w.cond); else { this.target={subj:w.subj,cond:w.cond}; location.hash=w.method; } };
   },
+  startSelf(){ const d=new Date(), z=n=>String(n).padStart(2,'0');
+    const sid=`self-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}${z(d.getHours())}${z(d.getMinutes())}`;
+    this.preset={subj:sid, cond:'natural', self:true, first:true, page:'prep'}; if(location.hash==='#cap') this.applyPreset(); else location.hash='cap'; },
+  async saveSelf(R){
+    const r0=this.rec, sj=r0.subj, c=r0.cond, v=cap.rec.side, a=R.side, box=$('#capDone');
+    const b=a&&a.br&&!a.br.error?a.br:null, num=x=>isF(x)?+x.toFixed(4):null, okPct=v?v.okPct:0;
+    const bad=!b || okPct<70;
+    if(bad){ box.innerHTML=this.recHead('done')+`<h2 class="rec-title">這一段要重錄</h2><p class="rec-lead">${!b?'沒有抓到穩定的呼吸。':'畫面裡常常找不到你的輪廓（有效畫面 '+fmt(okPct,0)+'%）。'}請確認：身體不要動、不要說話、雙手垂在兩側、背景和衣服顏色不同。</p>
+        <div class="rec-act"><button class="btn primary big" id="svRedo">重錄這一段</button></div>`;
+      $('#svRedo').onclick=()=>{ this.preset={subj:sj, cond:c, self:true, page:'cam'}; this.applyPreset(); }; window.scrollTo(0,0); return; }
+    const rec=getRec(sj,c);
+    rec.phone={rr:num(b.rr), phase:num(b.phase), rcPct:num(a.rcPct), nBreaths:b.breaths.length, okPct:num(okPct), self:true, savedAt:new Date().toISOString(), winSec:CAP_DUR};
+    try{ await IDB.put('blobs', rec.id+'_cap', resampleCap(v)); await putRec(rec); }
+    catch(e){ box.innerHTML=`<p class="msg-bad">沒有存到：${escapeHtml(e.message||String(e))}。可能是手機空間不足。</p>`; return; }
+    const i=SELF_CONDS.indexOf(c), next=SELF_CONDS[i+1];
+    if(next){ box.hidden=true; this.preset={subj:sj, cond:next, self:true, page:'rest'}; this.applyPreset(); speak('這一段完成了，先休息一分鐘'); }
+    else { this.selfView=sj; this.rec=null; speak('三段都完成了，請看結果'); location.hash='self'; }
+  },
+  selfSessions(){ const m={}; for(const r of Object.values(REC)) if(/^self-/.test(r.subj||'') && r.phone) (m[r.subj]=m[r.subj]||{})[r.cond]=r; return Object.entries(m).sort((x,y)=>y[0].localeCompare(x[0])); },
+  selfDate(sid){ const t=sid.slice(5); return `${+t.slice(4,6)} 月 ${+t.slice(6,8)} 日 ${t.slice(8,10)}:${t.slice(10,12)}`; },
+  renderSelfHome(){
+    const el=$('#selfList'); if(!el) return;
+    const st=$('#selfStart'); if(st) st.onclick=()=>this.startSelf();
+    const L=this.selfSessions().filter(([,c])=>c.natural).slice(0,5);
+    el.innerHTML= L.length ? `<h3>之前的結果</h3>`+L.map(([sid,c])=>{ const p=c.natural.phone; return `<button class="self-item" data-sid="${escapeHtml(sid)}"><span>${escapeHtml(this.selfDate(sid))}</span><b>${fmt(p.rr,0)} 次／分・胸口 ${fmt(p.rcPct,0)}%</b></button>`; }).join('') : '';
+    el.querySelectorAll('[data-sid]').forEach(b=>b.onclick=()=>{ this.selfView=b.dataset.sid; location.hash='self'; });
+  },
+  async renderSelf(){
+    const el=$('#selfBody'), sid=this.selfView; if(!sid){ location.hash=''; return; }
+    const C={}; for(const c of SELF_CONDS){ const r=REC[recId(sid,c)]; if(r&&r.phone) C[c]=r.phone; }
+    const p=C.natural||C[SELF_CONDS.find(c=>C[c])]; if(!p){ el.innerHTML='<p>找不到這次的結果。</p>'; return; }
+    const ch=isF(p.rcPct)?Math.round(p.rcPct):null;
+    const sync=!isF(p.phase)?'—':p.phase>90?'方向相反':p.phase>40?'不太同步':'幾乎同步';
+    let h=`<h2>你的呼吸</h2><p class="small">${escapeHtml(this.selfDate(sid))}・以自然呼吸那一段為主</p>
+      <div class="ans"><div class="q">一分鐘呼吸幾次？</div><div class="a">${fmt(p.rr,0)} 次</div><div class="n">研究中健康運動族群坐著休息約 15.4 ± 3.5 次（Smyth et al., 2022）。只是參考，不判斷快慢。</div></div>
+      <div class="ans"><div class="q">起伏在胸口還是肚子？</div><div class="a">胸口 ${ch??'—'}%・肚子 ${ch===null?'—':100-ch}%</div>
+        ${ch!==null?`<div class="split" role="img" aria-label="胸口 ${ch}%，肚子 ${100-ch}%"><i style="width:${ch}%;background:var(--chest-c)"></i><i style="width:${100-ch}%;background:var(--belly-c)"></i></div>`:''}
+        <div class="n">量的是側面輪廓的起伏，不是吸進多少空氣；還沒驗證，只描述、不判斷好壞。</div></div>
+      <div class="ans"><div class="q">胸口和肚子有沒有一起動？</div><div class="a">${sync}（${fmt(p.phase,0)}°）</div><div class="n">0° 是完全一起動，超過 90° 是一個往外、一個往內。健康年輕人坐著自然呼吸的中位數約 22.6°（Chen et al., 2015）。</div></div>
+      <div class="ans wave-box"><div class="q">你的 15 秒呼吸</div><div id="selfWave"><p class="small">載入中…</p></div><div class="legend"><span><i style="background:var(--chest-c)"></i>胸口</span><span><i style="background:var(--belly-c)"></i>肚子</span></div></div>
+      <h3>三種節奏比一比</h3><div class="tablewrap"><table><tr><th>節奏</th><th>次／分</th><th>胸口</th><th>同步</th></tr>${SELF_CONDS.map(c=>{ const q=C[c]; return `<tr><td>${CSHORT[c]}</td><td>${q?fmt(q.rr,0):'—'}</td><td>${q&&isF(q.rcPct)?fmt(q.rcPct,0)+'%':'—'}</td><td>${q?fmt(q.phase,0)+'°':'—'}</td></tr>`; }).join('')}</table></div>
+      <p class="disclaimer"><svg class="ico"><use href="#i-info"/></svg><span>這是胸廓動作的描述，<b>不是診斷</b>。有呼吸不舒服的情況，請找醫師或專業人員。</span></p>
+      <div class="act"><button class="btn primary big" id="selfAgain">再測一次</button><button class="btn big" data-go2="">回首頁</button></div>
+      <details style="margin-top:14px"><summary class="small">刪除這次結果</summary><button class="btn" id="selfDel">確定刪除（不能復原）</button></details>`;
+    el.innerHTML=h;
+    $('#selfAgain').onclick=()=>this.startSelf();
+    el.querySelector('[data-go2]').onclick=()=>{ location.hash=''; };
+    $('#selfDel').onclick=async()=>{ for(const c of SELF_CONDS){ const id=recId(sid,c); try{ await IDB.del('records',id); await IDB.del('blobs',id+'_cap'); }catch(e){} delete REC[id]; } location.hash=''; };
+    try{ const c0=C.natural?'natural':SELF_CONDS.find(c=>C[c]); const data=await IDB.get('blobs', recId(sid,c0)+'_cap'); const a=data&&analyzeView('side',data);
+      const box=$('#selfWave'); if(!box) return;
+      if(!a||!a.RC){ box.innerHTML='<p class="small">沒有曲線資料。</p>'; return; }
+      const fps=a.fps, i0=Math.min(Math.round(5*fps), Math.max(0,a.RC.length-15*fps)), n=Math.min(Math.round(15*fps), a.RC.length-i0);
+      const R=a.RC.slice(i0,i0+n), A=a.AB.slice(i0,i0+n), mx=Math.max(...R.map(Math.abs),...A.map(Math.abs))||1, W=320, H=120;
+      const path=(x,off)=>x.map((v,j)=>(j?'L':'M')+(j/(n-1)*W).toFixed(1)+' '+(off - v/mx*26).toFixed(1)).join('');
+      box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="胸口和肚子 15 秒的起伏曲線"><path d="${path(R,32)}" fill="none" stroke="var(--chest-c)" stroke-width="2.5"/><path d="${path(A,88)}" fill="none" stroke="var(--belly-c)" stroke-width="2.5"/></svg>`;
+    }catch(e){ const box=$('#selfWave'); if(box) box.innerHTML='<p class="small">曲線載入失敗。</p>'; }
+  },
   async runImport(sj,c,file,lead,log){
     if(!file) throw new Error('沒有選影片');
     releaseLandmarker(); await getLandmarker(log);
@@ -2730,10 +2852,12 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     if(cap.running) capStop(false);
     for(const v of CAP_VIEWS){ const r=cap.rec[v]; if(r&&r.url) URL.revokeObjectURL(r.url); }
     cap.rec={}; cap.views=condOf(p.cond).views;
+    { const sel=$('#opSubj'); if(sel && ![...sel.options].some(o=>o.value===p.subj)) sel.add(new Option(p.subj,p.subj)); }
     $('#opSubj').value=p.subj; $('#opCond').value=p.cond; $('#opCond').onchange&&$('#opCond').onchange();
     if($('#subjId')) $('#subjId').value=p.subj;
     $('#capSetup').hidden=false; $('#capShoot').hidden=true; $('#capDone').hidden=true; $('#results').hidden=true;
     setStepper(0);
+    if(p.self){ this.rec={subj:p.subj, cond:p.cond, self:true, first:!!p.first, page:p.page||'rest'}; this.recRender(); requestAnimationFrame(()=>window.scrollTo(0,0)); return; }
     const first=!this.readySubj[p.subj] && !EXP_ALL.some(c=>{ const r=REC[recId(p.subj,c)]; return r&&r.phone; });
     this.rec={subj:p.subj, cond:p.cond, first, page: first?'info':'rest'};
     this.recRender();
@@ -2887,7 +3011,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
   backupHtml(){ return `<h3>匯出與備份</h3><div class="act"><button class="btn" id="rpCsv">下載資料 CSV</button><button class="btn" id="rpBak">下載備份檔</button><label class="btn">匯入備份檔<input type="file" id="rpImp" accept=".json,application/json" hidden></label></div><p class="small" id="rpMsg">備份檔包含所有數字，不含影片。資料分散在不同手機時，可以用「匯入備份檔」合併。</p>`; },
   bindBackup(){
     $('#rpCsv').onclick=()=>{ const L=[['受測者','年齡','身高','體重','條件','手機呼吸頻率','手機相位角','手機相位角_交互相關','有效畫面_%','胸廓位移占比_%','IMU呼吸頻率','IMU相位角','人工計數1','人工計數2','人工呼吸頻率','操作者','錄影時間','來源','分析秒數']];
-      Object.values(REC).sort((a,b)=>a.id.localeCompare(b.id)).forEach(r=>{ const p=r.phone||{}, b=r.belt||{}, c=r.count||{}; const si=SUBJ_INFO[r.subj]||{}; L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],p.rr??'',p.phase??'',p.phaseX??'',p.okPct??'',p.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?'網站錄影':''),p.winSec??'']); });
+      Object.values(REC).filter(r=>!/^self-/.test(r.subj||'')).sort((a,b)=>a.id.localeCompare(b.id)).forEach(r=>{ const p=r.phone||{}, b=r.belt||{}, c=r.count||{}; const si=SUBJ_INFO[r.subj]||{}; L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],p.rr??'',p.phase??'',p.phaseX??'',p.okPct??'',p.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?'網站錄影':''),p.winSec??'']); });
       if(!USE_IMU) L.forEach((row,i)=>{ L[i]=row.filter((_,j)=>j!==10&&j!==11); });
       download('胸廓實驗資料.csv','﻿'+L.map(x=>x.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv'); };
     $('#rpBak').onclick=()=>download('胸廓實驗備份_'+new Date().toISOString().slice(0,10)+'.json', JSON.stringify({thoraxBackup:1, savedAt:new Date().toISOString(), subjects:SUBJ_INFO, records:Object.values(REC)},null,1),'application/json');
@@ -2957,7 +3081,7 @@ $('#bSave').onclick=async()=>{ const t=EXP.target, B=EXP.B, r=B.res; if(!t||!r||
   try{ await putRec(rec); }catch(e){ $('#bMsg').innerHTML='<span class="msg-bad">沒有存到：'+escapeHtml(e.message||'')+'</span>'; return; }
   const p=rec.phone; $('#bMsg').innerHTML=`<span class="msg-ok">已儲存。</span>${p?` 和手機相比：頻率差 ${fmt(p.rr-r.rr,1)} 次／分、相位角差 ${fmt(p.phase-r.phase,0)}°。`:''} <a href="#data">看數據</a>`; };
 
-loadRecs().then(()=>{ if(curMode==='home') EXP.renderHome(); else EXP.onMode(curMode); });
+loadRecs().then(()=>{ EXP.onMode(curMode); });
 
 window.addEventListener('hashchange',()=>setMode(location.hash.slice(1)));
 setMode(location.hash.slice(1));
