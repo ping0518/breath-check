@@ -1134,8 +1134,15 @@ let landmarker=null, tsBase=0;
 let MASK_CPU=(()=>{ try{ return localStorage.getItem('thorax-maskcpu')==='1'; }catch(e){ return false; } })(), maskBad=0, maskSwitch=false;
 function maskEmpty(md){ for(let j=0;j<md.length;j+=53) if(md[j]>0.01) return false; return true; }
 function noteMask(md){ if(!maskEmpty(md)){ maskBad=0; return true; } if(!MASK_CPU && ++maskBad>=3){ MASK_CPU=true; maskSwitch=true; try{ localStorage.setItem('thorax-maskcpu','1'); }catch(e){} console.warn('GPU 遮罩為空，改用 CPU'); } return false; }
+let lmLoading=null;
 async function getLandmarker(log){
   if(landmarker) return landmarker;
+  if(lmLoading){ log('姿態估計模型載入中…'); return lmLoading; }
+  lmLoading=loadLandmarker(log); try{ return await lmLoading; } finally{ lmLoading=null; }
+}
+// 三段自我檢測共用同一個模型：按下開始就在背景載入，段與段之間不釋放（2026-12-15 手機實測每段要等一分多鐘）
+function preloadLandmarker(){ getLandmarker(()=>{}).catch(e=>console.warn('預先載入模型失敗',e)); }
+async function loadLandmarker(log){
   log('載入姿態估計模型（首次約 10–20 秒）…');
   const vision = await import(MP_URL);
   const fileset = await vision.FilesetResolver.forVisionTasks(WASM_URL);
@@ -2157,17 +2164,29 @@ function condOf(k){ return CONDS[k]||CONDS.natural; }
 function condBpm(ss){ ss=ss||cap.session||getSession(); return ss.cond==='slow'?10 : ss.cond==='fast'?20 : null; }
 function condSay(){ const c=condOf(cap.cond); return c.instr ? c.instr+'不要說話。' : '放輕鬆，看向前方，不要說話。'; }
 // 節拍器：高音＝開始吸氣、低音＝開始吐氣，吸吐各半個週期（本專題自訂）
-const metro={ctx:null, timer:null};
-function metroUnlock(){ try{ metro.ctx=metro.ctx||new (window.AudioContext||window.webkitAudioContext)(); metro.ctx.resume(); }catch(e){} }
-function metroStart(bpm){
-  metroStop(); metroUnlock(); const ctx=metro.ctx; if(!ctx||!bpm) return;
-  const half=60/bpm/2; let next=ctx.currentTime+0.05, k=0;
-  const beep=(t,fq)=>{ const o=ctx.createOscillator(), g=ctx.createGain(); o.frequency.value=fq;
-    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.4,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+0.15);
-    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t+0.2); };
-  metro.timer=setInterval(()=>{ while(next<ctx.currentTime+0.3){ beep(next, k%2?440:880); next+=half; k++; } },100);
+const metro={ctx:null, timer:null, el:null, mode:null, gen:0};
+const SILENT_WAV='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
+function metroUnlock(){
+  // iPhone：網頁音效預設跟著靜音鍵，靜音時節拍聽不到（語音不受影響）；改成「播放」類別，並在按鈕當下解鎖
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+  try{ metro.ctx=metro.ctx||new (window.AudioContext||window.webkitAudioContext)(); metro.ctx.resume();
+    const b=metro.ctx.createBuffer(1,1,22050), s=metro.ctx.createBufferSource(); s.buffer=b; s.connect(metro.ctx.destination); s.start(0); }catch(e){}
+  try{ if(!metro.el){ metro.el=new Audio(SILENT_WAV); metro.el.loop=true; metro.el.setAttribute('playsinline',''); } metro.el.play().catch(()=>{}); }catch(e){}
 }
-function metroStop(){ clearInterval(metro.timer); metro.timer=null; }
+function metroStart(bpm){
+  metroStop(); if(!bpm) return; metroUnlock(); const ctx=metro.ctx, gen=metro.gen;
+  const half=60/bpm/2;
+  const voice=()=>{ let k=0; const tick=()=>{ say(k%2?'吐':'吸'); k++; }; tick(); metro.timer=setInterval(tick, half*1000); metro.mode='voice'; };
+  if(!ctx){ voice(); return; }
+  const run=()=>{ let next=ctx.currentTime+0.05, k=0;
+    const beep=(t,fq)=>{ const o=ctx.createOscillator(), g=ctx.createGain(); o.frequency.value=fq;
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.6,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t+0.22); };
+    metro.timer=setInterval(()=>{ while(next<ctx.currentTime+0.3){ beep(next, k%2?440:880); next+=half; k++; } },100); metro.mode='beep'; };
+  if(ctx.state==='running'){ run(); return; }
+  ctx.resume().catch(()=>{}); setTimeout(()=>{ if(gen!==metro.gen||metro.timer) return; if(ctx.state==='running') run(); else voice(); }, 400);
+}
+function metroStop(){ clearInterval(metro.timer); metro.timer=null; metro.mode=null; metro.gen++; }
 const USE_IMU=false;   // 2026-12-06 決定：這次只比手機和人工計數；之後加 IMU 時改成 true
 const SYNC_HOLD=5, SYNC_LEAD=8;
 // 「指一指」：受測者用食指指出劍突和最下面肋骨邊緣，記下它們在肩膀到髖部之間的位置（0＝肩膀，1＝髖部）
@@ -2622,7 +2641,7 @@ function capStop(keepUi){
   if(cap.stream){ cap.stream.getTracks().forEach(t=>t.stop()); cap.stream=null; }
   if(cap.video) cap.video.srcObject=null;
   if(cap.wake){ try{ cap.wake.release(); }catch(e){} cap.wake=null; }
-  releaseLandmarker();
+  if(!(window.EXP&&EXP.rec&&EXP.rec.self)) releaseLandmarker();
   try{ speechSynthesis.cancel(); }catch(e){}
   $('#run').disabled=!Object.keys(files).length; $('#lvStart').disabled=false;
   if(!keepUi){ $('#capShoot').hidden=true; $('#capSetup').hidden=false; $('#capDone').hidden=true; setStepper(0);
@@ -2971,13 +2990,13 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const go=$('#wzGo'); if(go && !(w.method==='import' && w.step==='go')) go.onclick=()=>{ if(w.method==='phone') this.startPhone(w.subj,w.cond); else { this.target={subj:w.subj,cond:w.cond}; location.hash=w.method; } };
   },
   async selfUnlock(){
-    metroUnlock(); say('好，開始了。');
+    metroUnlock(); preloadLandmarker(); say('好，開始了。');
     try{ const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}); st.getTracks().forEach(t=>t.stop()); }catch(e){}
     await this.keepAwake();
   },
   async keepAwake(){ try{ if(navigator.wakeLock && !(this.selfWake&&!this.selfWake.released)) this.selfWake=await navigator.wakeLock.request('screen'); }catch(e){ this.selfWake=null; } },
   releaseAwake(){ try{ this.selfWake&&this.selfWake.release(); }catch(e){} this.selfWake=null; },
-  selfQuit(){ clearInterval(this.restTimer); if(cap.running) capStop(true); try{ speechSynthesis.cancel(); }catch(e){} this.rec=null; this.releaseAwake(); location.hash=''; setMode(''); },
+  selfQuit(){ clearInterval(this.restTimer); if(cap.running) capStop(true); try{ speechSynthesis.cancel(); }catch(e){} this.rec=null; releaseLandmarker(); metroStop(); this.releaseAwake(); location.hash=''; setMode(''); },
   startSelf(){ const d=new Date(), z=n=>String(n).padStart(2,'0');
     const sid=`self-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}${z(d.getHours())}${z(d.getMinutes())}`;
     this.preset={subj:sid, cond:'natural', self:true, first:true, page:'prep'}; if(location.hash==='#cap') this.applyPreset(); else location.hash='cap'; },
@@ -2994,7 +3013,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     catch(e){ box.innerHTML=`<p class="msg-bad">沒有存到：${escapeHtml(e.message||String(e))}。可能是手機空間不足。</p>`; return; }
     const i=SELF_CONDS.indexOf(c), next=SELF_CONDS[i+1];
     if(next){ box.hidden=true; this.preset={subj:sj, cond:next, self:true, page:'rest'}; this.applyPreset(); }
-    else { this.selfView=sj; this.rec=null; this.releaseAwake(); say('三段都完成了，請回到手機看結果。'); location.hash='self'; }
+    else { this.selfView=sj; this.rec=null; if(cap.running) capStop(true); releaseLandmarker(); this.releaseAwake(); say('三段都完成了，請回到手機看結果。'); location.hash='self'; }
   },
   selfDownloads(sid){
     const rows=SELF_CONDS.map(c=>{ const r=REC[recId(sid,c)]; if(!r||!r.phone) return ''; const v=r.phone.hasVideo;
@@ -3327,7 +3346,7 @@ function openPhonePreview(){
   sz.onchange=apply; apply();
 }
 
-window.__thorax = {EXP, REC, IDB, saveCapture, beltParse, CONDS, condBpm, buildResultCode, showResultCode, metroStart, metroStop, kmPhase, analyzeBreathing, bandpass, live, liveFrame, updateLivePanel, renderLiveSummary, cap, capChecks, resampleCap, capFinish, analyzeView, render};
+window.__thorax = {metro, lmReady:()=>!!landmarker, EXP, REC, IDB, saveCapture, beltParse, CONDS, condBpm, buildResultCode, showResultCode, metroStart, metroStop, kmPhase, analyzeBreathing, bandpass, live, liveFrame, updateLivePanel, renderLiveSummary, cap, capChecks, resampleCap, capFinish, analyzeView, render};
 </script>
 </body>
 </html>
