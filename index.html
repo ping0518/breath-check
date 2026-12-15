@@ -591,8 +591,7 @@ body.fit .pop-in h3{font-size:var(--t3)}
     <svg class="home-wave paper" viewBox="0 0 320 110" preserveAspectRatio="none" aria-hidden="true"><path d="M8 62 C40 14,72 14,104 62 S168 110,200 62 S264 14,312 50" fill="none" stroke="var(--chest-c)" stroke-width="6" stroke-linecap="round"/><path d="M8 80 C40 46,72 46,104 80 S168 112,200 80 S264 46,312 70" fill="none" stroke="var(--belly-c)" stroke-width="6" stroke-linecap="round"/></svg>
     <button class="btn primary big home-go" id="selfStart">開始檢測（約 6 分鐘）</button>
     <div id="selfList" class="ruled-wrap"></div>
-    <p class="disclaimer"><svg class="ico"><use href="#i-info"/></svg><span>結果只存在這支手機裡，影片不會上傳。這是胸廓動作的描述，<b>不是診斷工具</b>。</span></p>
-    <button class="btn ghost" data-go="research">組員收資料：研究模式</button>
+    <p class="disclaimer"><svg class="ico"><use href="#i-info"/></svg><span>結果和影片只存在這支手機裡，不會上傳；看結果時可以下載。這是胸廓動作的描述，<b>不是診斷工具</b>。</span></p>
   </section>
 
   <section id="research" data-modes="research">
@@ -1694,6 +1693,58 @@ let rt; window.addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout((
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>redraws.forEach(f=>f()));
 
 // ===================== 匯出 =====================
+function downloadBlob(name,blob){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
+// 呼吸軌跡影片：重播錄好的影片，畫上三條量測線、線頭最近 4 秒的軌跡（放大），下方畫胸口和肚子的起伏
+function lineSeries(data,k){
+  const F=data.frames, fps=data.fps||CAP_FPS, P=f=>f&&f.ok&&((f.r2&&f.r2[k])||(f.r&&f.r[k]));
+  const Ls=F.filter(f=>f.ok&&isF(f.L)).map(f=>f.L).sort((a,b)=>a-b), Lr=Ls[Ls.length>>1]||1;
+  const v=F.map(f=>{ const q=P(f); return q&&isF(q.d)?q.d/Lr*100:NaN; });
+  let last=NaN; for(let i=0;i<v.length;i++){ if(isF(v[i])) last=v[i]; else v[i]=last; } let nx=NaN; for(let i=v.length-1;i>=0;i--){ if(isF(v[i])) nx=v[i]; else v[i]=isF(nx)?nx:0; }
+  const ma=(x,w)=>{ w=Math.max(1,Math.round(w)); const h=w>>1, o=new Array(x.length); for(let i=0;i<x.length;i++){ let s=0,n=0; for(let j=i-h;j<=i-h+w-1;j++){ const q=x[Math.min(x.length-1,Math.max(0,j))]; s+=q; n++; } o[i]=s/n; } return o; };
+  const b=ma(v,8*fps), hp=v.map((x,i)=>x-b[i]); return ma(ma(hp,0.3*fps),0.3*fps);
+}
+async function trailVideo(id, label, onProg){
+  const blob=await IDB.get('blobs', id+'_video'), data=await IDB.get('blobs', id+'_cap'), r=REC[id];
+  if(!blob||!data) throw new Error('找不到這段的影片或量測資料');
+  const cv=document.createElement('canvas'); if(!cv.captureStream||typeof MediaRecorder==='undefined') throw new Error('這個瀏覽器不支援製作影片');
+  const fps=data.fps||CAP_FPS, lead=(r&&r.phone&&(r.phone.lead||r.phone.leadSec))||0, K=['uc','lc','ab'], S={}; K.forEach(k=>S[k]=lineSeries(data,k));
+  const RC=S.uc.map((x,i)=>(x+S.lc[i])/2), AB=S.ab, n=RC.length, TR=Math.round(4*fps);
+  const LM={}; K.forEach(k=>LM[k]=Math.max(...S[k].map(Math.abs))||1); const M=Math.max(...RC.map(Math.abs),...AB.map(Math.abs))||1;
+  const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.src=URL.createObjectURL(blob);
+  await new Promise((ok,no)=>{ v.onloadedmetadata=ok; v.onerror=()=>no(new Error('影片讀不出來')); });
+  const vw=v.videoWidth||data.W, vh=v.videoHeight||data.H, sc=Math.min(1,720/vw), OW=Math.round(vw*sc/2)*2, VH=Math.round(vh*sc/2)*2, PH=Math.round(OW*0.5), OH=VH+PH;
+  cv.width=OW; cv.height=OH; const g=cv.getContext('2d'), kx=OW/data.W, ky=VH/data.H, u=OW/400;
+  const RED='#c4313b', BLUE='#2350a0', INK='#16202b', PAPER='#fcfcfa', FONT=`"Noto Sans TC",system-ui,sans-serif`;
+  const p=r&&r.phone||{}, head=`${label}　${fmt(p.rr,1)} 次／分　相位角 ${fmt(p.phase,0)}°　胸口 ${fmt(p.rcPct,0)}%`;
+  const px=12*u, pw=OW-24*u, top=VH+40*u, ph=PH-56*u, yR=top+ph*0.27, yA=top+ph*0.75, X=i=>px+i/(n-1)*pw;
+  const curve=(arr,y0,col,w,upto)=>{ g.strokeStyle=col; g.lineWidth=w; g.beginPath(); for(let i=0;i<=upto;i++){ const x=X(i), y=y0-arr[i]/M*ph*0.22; i?g.lineTo(x,y):g.moveTo(x,y); } g.stroke(); };
+  const stream=cv.captureStream(30), mime=pickMime(), chunks=[];
+  const mr=new MediaRecorder(stream, Object.assign({videoBitsPerSecond:4e6}, mime?{mimeType:mime}:{})); mr.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+  const done=new Promise(ok=>{ mr.onstop=ok; });
+  v.currentTime=lead; await new Promise(ok=>{ v.onseeked=ok; setTimeout(ok,1500); });
+  const draw=()=>{
+    const t=v.currentTime-lead, i=Math.max(0,Math.min(n-1,Math.round(t*fps))), f=data.frames[i];
+    g.fillStyle=PAPER; g.fillRect(0,0,OW,OH); g.drawImage(v,0,0,OW,VH);
+    if(f&&f.ok){ const ad=(f.geo&&f.geo.antDir)||1; K.forEach(k=>{ const q=(f.r2&&f.r2[k])||(f.r&&f.r[k]); if(!q||!q.C||!isF(q.ant)||!isF(q.post)) return; const col=k==='ab'?BLUE:RED;
+      const x1=(q.C.x+ad*q.ant)*kx, x2=(q.C.x-ad*q.post)*kx, y=q.C.y*ky; g.strokeStyle=col; g.lineWidth=4*u; g.beginPath(); g.moveTo(x2,y); g.lineTo(x1,y); g.stroke();
+      const room=ad>0?OW-14*u-(x1+12*u):x1-12*u-14*u, span=Math.max(30*u,Math.min(110*u,room)), a0=Math.max(0,i-TR); g.lineWidth=3*u; g.beginPath();
+      for(let j=a0;j<=i;j++){ const xx=x1+ad*(12*u+(i-j)/TR*span), yy=y-S[k][j]/LM[k]*22*u; j===a0?g.moveTo(xx,yy):g.lineTo(xx,yy); } g.stroke();
+      g.fillStyle=col; g.beginPath(); g.arc(x1+ad*12*u, y-S[k][i]/LM[k]*22*u, 5*u, 0, 7); g.fill(); }); }
+    g.fillStyle=INK; g.font=`700 ${15*u}px ${FONT}`; g.fillText(head, px, VH+24*u); g.font=`${12*u}px ${FONT}`; g.fillStyle='#56616b'; g.fillText(`${Math.max(0,t).toFixed(1)} 秒`, OW-60*u, VH+24*u);
+    g.strokeStyle='#e3ebe6'; g.lineWidth=1; for(let x=px;x<=px+pw;x+=pw/20){ g.beginPath(); g.moveTo(x,top); g.lineTo(x,top+ph); g.stroke(); }
+    curve(RC,yR,'#ecc4c7',2*u,n-1); curve(AB,yA,'#c4d0e8',2*u,n-1); curve(RC,yR,RED,3*u,i); curve(AB,yA,BLUE,3*u,i);
+    g.fillStyle=RED; g.font=`${12*u}px ${FONT}`; g.fillText('胸口',px,top+12*u); g.fillStyle=BLUE; g.fillText('肚子',px,top+ph*0.52+12*u);
+    g.strokeStyle='#969ea5'; g.lineWidth=1.5; g.beginPath(); g.moveTo(X(i),top); g.lineTo(X(i),top+ph); g.stroke();
+    [[RC,yR,RED],[AB,yA,BLUE]].forEach(([arr,y0,col])=>{ g.fillStyle=col; g.beginPath(); g.arc(X(i), y0-arr[i]/M*ph*0.22, 5*u, 0, 7); g.fill(); });
+    g.fillStyle='#56616b'; g.font=`${11*u}px ${FONT}`; g.fillText('線頭的軌跡是最近 4 秒，起伏已放大', px, OH-6*u);
+    onProg&&onProg(Math.min(1,Math.max(0,t)/(n/fps)));
+    return t;
+  };
+  draw(); mr.start(500); await v.play();
+  await new Promise(ok=>{ const tick=()=>{ const t=draw(); if(v.ended||t>=n/fps){ ok(); return; } v.requestVideoFrameCallback?v.requestVideoFrameCallback(tick):requestAnimationFrame(tick); }; tick(); });
+  v.pause(); mr.stop(); await done; URL.revokeObjectURL(v.src);
+  return new Blob(chunks,{type:(mr.mimeType||mime||'video/webm').split(';')[0]});
+}
 function download(name,text,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
 $('#dlJson').onclick=()=>{
   if(!lastResults) return;
@@ -2924,12 +2975,27 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     if(bad){ box.hidden=true; this.preset={subj:sj, cond:c, self:true, page:'rest', redo:true}; this.applyPreset(); return; }
     const rec=getRec(sj,c);
     const dat=resampleCap(v);
-    rec.phone={rr:num(b.rr), phase:num(b.phase), rcPct:num(a.rcPct), nBreaths:b.breaths.length, okPct:num(okPct), self:true, savedAt:new Date().toISOString(), winSec:CAP_DUR, calib:CALIBS[sj]||null, p2:analyzePersonal(dat)};
+    rec.phone={rr:num(b.rr), phase:num(b.phase), rcPct:num(a.rcPct), nBreaths:b.breaths.length, okPct:num(okPct), self:true, savedAt:new Date().toISOString(), startedAt:v.startedAt?new Date(v.startedAt).toISOString():'', winSec:CAP_DUR, calib:CALIBS[sj]||null, p2:analyzePersonal(dat), lead:v.lead||0, hasVideo:false};
+    if(v.blob){ try{ await IDB.put('blobs', rec.id+'_video', v.blob); rec.phone.hasVideo=true; rec.phone.mime=v.blob.type||''; }catch(e){ console.warn('影片沒存到',e); } }
     try{ await IDB.put('blobs', rec.id+'_cap', dat); await putRec(rec); }
     catch(e){ box.innerHTML=`<p class="msg-bad">沒有存到：${escapeHtml(e.message||String(e))}。可能是手機空間不足。</p>`; return; }
     const i=SELF_CONDS.indexOf(c), next=SELF_CONDS[i+1];
     if(next){ box.hidden=true; this.preset={subj:sj, cond:next, self:true, page:'rest'}; this.applyPreset(); }
     else { this.selfView=sj; this.rec=null; this.releaseAwake(); say('三段都完成了，請回到手機看結果。'); location.hash='self'; }
+  },
+  selfDownloads(sid){
+    const rows=SELF_CONDS.map(c=>{ const r=REC[recId(sid,c)]; if(!r||!r.phone) return ''; const v=r.phone.hasVideo;
+      return `<tr><td>${CSHORT[c]}</td><td>${v?`<button class="btn" data-tv="${c}">含呼吸軌跡</button>`:'—'}</td><td>${v?`<button class="btn" data-raw="${c}">原始影片</button>`:'沒有影片'}</td></tr>`; }).join('');
+    showInfo('下載影片和資料',`<table class="cmp"><tr><th>節奏</th><th>分析影片</th><th>原始</th></tr>${rows}</table>
+      <p class="small" id="dlMsg">「含呼吸軌跡」會在手機上重播一次並畫上量測線和軌跡，每段約 1 分鐘，期間請不要切換畫面。要給別人重新分析時，請連原始影片一起傳。</p>${this.backupHtml()}`);
+    this.bindBackup();
+    const stamp=sid.slice(5), msg=$('#dlMsg'), btns=()=>$('#infoPopBody').querySelectorAll('[data-tv],[data-raw]');
+    $('#infoPopBody').querySelectorAll('[data-raw]').forEach(b=>b.onclick=async()=>{ const c=b.dataset.raw; try{ const bl=await IDB.get('blobs', recId(sid,c)+'_video'); if(!bl) throw new Error('找不到影片'); downloadBlob(`呼吸_${stamp}_${CSHORT[c]}_原始.${/mp4/.test(bl.type)?'mp4':'webm'}`, bl); }catch(e){ msg.innerHTML='<span class="msg-bad">'+escapeHtml(e.message)+'</span>'; } });
+    $('#infoPopBody').querySelectorAll('[data-tv]').forEach(b=>b.onclick=async()=>{ const c=b.dataset.tv; btns().forEach(x=>x.disabled=true);
+      try{ const out=await trailVideo(recId(sid,c), CSHORT[c], f=>{ msg.textContent=`製作中 ${Math.round(f*100)}%，請不要切換畫面`; });
+        downloadBlob(`呼吸_${stamp}_${CSHORT[c]}_呼吸軌跡.${/mp4/.test(out.type)?'mp4':'webm'}`, out); msg.innerHTML='<span class="msg-ok">完成，已下載。</span>'; }
+      catch(e){ msg.innerHTML='<span class="msg-bad">做不出分析影片：'+escapeHtml(e.message||String(e))+'。可以先下載原始影片。</span>'; }
+      btns().forEach(x=>x.disabled=false); });
   },
   selfSessions(){ const m={}; for(const r of Object.values(REC)) if(/^self-/.test(r.subj||'') && r.phone) (m[r.subj]=m[r.subj]||{})[r.cond]=r; return Object.entries(m).sort((x,y)=>y[0].localeCompare(x[0])); },
   selfDate(sid){ const t=sid.slice(5); return `${+t.slice(4,6)} 月 ${+t.slice(6,8)} 日 ${t.slice(8,10)}:${t.slice(10,12)}`; },
@@ -2946,7 +3012,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const p=C.natural||C[SELF_CONDS.find(c=>C[c])]; if(!p){ el.innerHTML='<p>找不到這次的結果。</p><div class="self-acts"><button class="btn primary big" id="selfHome">回首頁</button></div>'; $('#selfHome').onclick=()=>{ location.hash=''; }; return; }
     const q0=p.p2||p, ch=isF(q0.rcPct)?Math.round(q0.rcPct):null, ph=q0.phase;
     const sync=!isF(ph)?'—':ph>90?'方向相反':ph>40?'不太同步':'幾乎同步';
-    el.innerHTML=`<div class="self-top"><h2>你的呼吸</h2><button class="linkbtn" id="selfWhy2" type="button">數字怎麼看</button></div>
+    el.innerHTML=`<div class="self-top"><h2>你的呼吸</h2><span><button class="linkbtn" id="selfDl" type="button">下載影片</button>　<button class="linkbtn" id="selfWhy2" type="button">數字怎麼看</button></span></div>
       <p class="small" style="margin:0">${escapeHtml(this.selfDate(sid))}，自然呼吸那一段${p.p2?'，依你指出的下胸位置分區':''}</p>
       <div class="ans3 ruled">
         <div class="ans"><div class="q">一分鐘呼吸幾次</div><div class="a">${fmt(p.rr,0)} 次</div></div>
@@ -2960,6 +3026,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       <div class="self-acts"><button class="btn big" id="selfHome">回首頁</button><button class="btn primary big" id="selfAgain">再測一次</button></div>`;
     $('#selfAgain').onclick=()=>this.startSelf();
     $('#selfHome').onclick=()=>{ location.hash=''; };
+    $('#selfDl').onclick=()=>this.selfDownloads(sid);
     $('#selfWhy2').onclick=()=>{ showInfo('數字怎麼看',`<ul>
       <li><b>呼吸次數</b>：研究中健康運動族群坐著休息約 15.4 ± 3.5 次／分（Smyth et al., 2022）。只是參考，不判斷快慢。</li>
       <li><b>胸口和肚子的比例</b>：量的是側面輪廓的起伏，不是吸進多少空氣；還沒驗證，只描述、不判斷好壞。</li><li><b>分區</b>：下胸是劍突到最下面肋骨邊緣之間（Ferrigno et al., 1994）。有「指一指」時，量測線放在你指出的位置；手指定位的準確度還沒驗證。</li>
@@ -3161,7 +3228,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
   backupHtml(){ return `<h3>匯出與備份</h3><div class="act"><button class="btn" id="rpCsv">下載資料 CSV</button><button class="btn" id="rpBak">下載備份檔</button><label class="btn">匯入備份檔<input type="file" id="rpImp" accept=".json,application/json" hidden></label></div><p class="small" id="rpMsg">備份檔包含所有數字，不含影片。資料分散在不同手機時，可以用「匯入備份檔」合併。</p>`; },
   bindBackup(){
     $('#rpCsv').onclick=()=>{ const L=[['受測者','年齡','身高','體重','條件','手機呼吸頻率','手機相位角','手機相位角_交互相關','有效畫面_%','胸廓位移占比_%','IMU呼吸頻率','IMU相位角','人工計數1','人工計數2','人工呼吸頻率','操作者','錄影時間','來源','分析秒數','劍突_%','肋骨邊緣_%','個人分區_胸廓位移占比_%','個人分區_相位角']];
-      Object.values(REC).filter(r=>!/^self-/.test(r.subj||'')).sort((a,b)=>a.id.localeCompare(b.id)).forEach(r=>{ const p=r.phone||{}, b=r.belt||{}, c=r.count||{}; const si=SUBJ_INFO[r.subj]||{}; L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],p.rr??'',p.phase??'',p.phaseX??'',p.okPct??'',p.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?'網站錄影':''),p.winSec??'',p.calib?+(p.calib.fx*100).toFixed(1):'',p.calib?+(p.calib.fm*100).toFixed(1):'',p.p2?p.p2.rcPct??'':'',p.p2?p.p2.phase??'':'']); });
+      Object.values(REC).filter(r=>r.phone||r.count).sort((a,b)=>a.id.localeCompare(b.id)).forEach(r=>{ const p=r.phone||{}, b=r.belt||{}, c=r.count||{}; const si=SUBJ_INFO[r.subj]||{}; L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],p.rr??'',p.phase??'',p.phaseX??'',p.okPct??'',p.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?(p.hasVideo?'網站錄影（有影片）':'網站錄影'):''),p.winSec??'',p.calib?+(p.calib.fx*100).toFixed(1):'',p.calib?+(p.calib.fm*100).toFixed(1):'',p.p2?p.p2.rcPct??'':'',p.p2?p.p2.phase??'':'']); });
       if(!USE_IMU) L.forEach((row,i)=>{ L[i]=row.filter((_,j)=>j!==10&&j!==11); });
       download('胸廓實驗資料.csv','﻿'+L.map(x=>x.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv'); };
     $('#rpBak').onclick=()=>download('胸廓實驗備份_'+new Date().toISOString().slice(0,10)+'.json', JSON.stringify({thoraxBackup:1, savedAt:new Date().toISOString(), subjects:SUBJ_INFO, records:Object.values(REC)},null,1),'application/json');
