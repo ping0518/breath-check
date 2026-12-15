@@ -1703,13 +1703,24 @@ function lineSeries(data,k){
   const ma=(x,w)=>{ w=Math.max(1,Math.round(w)); const h=w>>1, o=new Array(x.length); for(let i=0;i<x.length;i++){ let s=0,n=0; for(let j=i-h;j<=i-h+w-1;j++){ const q=x[Math.min(x.length-1,Math.max(0,j))]; s+=q; n++; } o[i]=s/n; } return o; };
   const b=ma(v,8*fps), hp=v.map((x,i)=>x-b[i]); return ma(ma(hp,0.3*fps),0.3*fps);
 }
+// 胸腹前緣線：連三條量測線的前端點；前後起伏放大 FAN_GAIN 倍，留最近 5 秒殘影（像運動軌跡的殘影圖）
+const FAN_GAIN=12;
+function frontSeries(data,k){
+  const F=data.frames, fps=data.fps||CAP_FPS, q=f=>f&&f.ok&&((f.r2&&f.r2[k])||(f.r&&f.r[k]));
+  const fill=v=>{ let last=NaN; for(let i=0;i<v.length;i++){ if(isF(v[i])) last=v[i]; else v[i]=last; } let nx=NaN; for(let i=v.length-1;i>=0;i--){ if(isF(v[i])) nx=v[i]; else v[i]=isF(nx)?nx:0; } return v; };
+  const ma=(x,w)=>{ w=Math.max(1,Math.round(w)); const h=w>>1, o=new Array(x.length); for(let i=0;i<x.length;i++){ let s=0; for(let j=i-h;j<=i-h+w-1;j++) s+=x[Math.min(x.length-1,Math.max(0,j))]; o[i]=s/w; } return o; };
+  const fx=fill(F.map(f=>{ const r=q(f); return r&&r.C&&isF(r.ant)?r.C.x+((f.geo&&f.geo.antDir)||1)*r.ant:NaN; }));
+  const fy=fill(F.map(f=>{ const r=q(f); return r&&r.C?r.C.y:NaN; }));
+  const b=ma(fx,8*fps), hp=ma(ma(fx.map((x,i)=>x-b[i]),0.3*fps),0.3*fps);
+  return {x:ma(b,fps), y:ma(fy,2*fps), hp};
+}
 async function trailVideo(id, label, onProg){
   const blob=await IDB.get('blobs', id+'_video'), data=await IDB.get('blobs', id+'_cap'), r=REC[id];
   if(!blob||!data) throw new Error('找不到這段的影片或量測資料');
   const cv=document.createElement('canvas'); if(!cv.captureStream||typeof MediaRecorder==='undefined') throw new Error('這個瀏覽器不支援製作影片');
   const fps=data.fps||CAP_FPS, lead=(r&&r.phone&&(r.phone.lead||r.phone.leadSec))||0, K=['uc','lc','ab'], S={}; K.forEach(k=>S[k]=lineSeries(data,k));
   const RC=S.uc.map((x,i)=>(x+S.lc[i])/2), AB=S.ab, n=RC.length, TR=Math.round(4*fps);
-  const LM={}; K.forEach(k=>LM[k]=Math.max(...S[k].map(Math.abs))||1); const M=Math.max(...RC.map(Math.abs),...AB.map(Math.abs))||1;
+  const FS={}; K.forEach(k=>FS[k]=frontSeries(data,k)); const FT=Math.round(5*fps); const M=Math.max(...RC.map(Math.abs),...AB.map(Math.abs))||1;
   const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.src=URL.createObjectURL(blob);
   await new Promise((ok,no)=>{ v.onloadedmetadata=ok; v.onerror=()=>no(new Error('影片讀不出來')); });
   const vw=v.videoWidth||data.W, vh=v.videoHeight||data.H, sc=Math.min(1,720/vw), OW=Math.round(vw*sc/2)*2, VH=Math.round(vh*sc/2)*2, PH=Math.round(OW*0.5), OH=VH+PH;
@@ -1727,16 +1738,18 @@ async function trailVideo(id, label, onProg){
     g.fillStyle=PAPER; g.fillRect(0,0,OW,OH); g.drawImage(v,0,0,OW,VH);
     if(f&&f.ok){ const ad=(f.geo&&f.geo.antDir)||1; K.forEach(k=>{ const q=(f.r2&&f.r2[k])||(f.r&&f.r[k]); if(!q||!q.C||!isF(q.ant)||!isF(q.post)) return; const col=k==='ab'?BLUE:RED;
       const x1=(q.C.x+ad*q.ant)*kx, x2=(q.C.x-ad*q.post)*kx, y=q.C.y*ky; g.strokeStyle=col; g.lineWidth=4*u; g.beginPath(); g.moveTo(x2,y); g.lineTo(x1,y); g.stroke();
-      const room=ad>0?OW-14*u-(x1+12*u):x1-12*u-14*u, span=Math.max(30*u,Math.min(110*u,room)), a0=Math.max(0,i-TR); g.lineWidth=3*u; g.beginPath();
-      for(let j=a0;j<=i;j++){ const xx=x1+ad*(12*u+(i-j)/TR*span), yy=y-S[k][j]/LM[k]*22*u; j===a0?g.moveTo(xx,yy):g.lineTo(xx,yy); } g.stroke();
-      g.fillStyle=col; g.beginPath(); g.arc(x1+ad*12*u, y-S[k][i]/LM[k]*22*u, 5*u, 0, 7); g.fill(); }); }
+      }); }
+    { const fp=j=>K.map(k=>[(FS[k].x[j]+FAN_GAIN*FS[k].hp[j])*kx, FS[k].y[j]*ky]), line=(P,col,w)=>{ g.strokeStyle=col; g.lineWidth=w; g.beginPath(); P.forEach(([x,y],m)=>m?g.lineTo(x,y):g.moveTo(x,y)); g.stroke(); };
+      for(let j=Math.max(0,i-FT);j<i;j+=2){ g.globalAlpha=0.15+0.65*(j-(i-FT))/FT; line(fp(j),'#ffd700',2*u); } g.globalAlpha=1;
+      const P=fp(i); line(P,'#ffffff',6*u); line(P,'#ffd700',3.5*u);
+      P.forEach(([x,y],m)=>{ g.fillStyle=m===2?BLUE:RED; g.beginPath(); g.arc(x,y,6*u,0,7); g.fill(); g.strokeStyle='#fff'; g.lineWidth=2*u; g.stroke(); }); }
     g.fillStyle=INK; g.font=`700 ${15*u}px ${FONT}`; g.fillText(head, px, VH+24*u); g.font=`${12*u}px ${FONT}`; g.fillStyle='#56616b'; g.fillText(`${Math.max(0,t).toFixed(1)} 秒`, OW-60*u, VH+24*u);
     g.strokeStyle='#e3ebe6'; g.lineWidth=1; for(let x=px;x<=px+pw;x+=pw/20){ g.beginPath(); g.moveTo(x,top); g.lineTo(x,top+ph); g.stroke(); }
     curve(RC,yR,'#ecc4c7',2*u,n-1); curve(AB,yA,'#c4d0e8',2*u,n-1); curve(RC,yR,RED,3*u,i); curve(AB,yA,BLUE,3*u,i);
     g.fillStyle=RED; g.font=`${12*u}px ${FONT}`; g.fillText('胸口',px,top+12*u); g.fillStyle=BLUE; g.fillText('肚子',px,top+ph*0.52+12*u);
     g.strokeStyle='#969ea5'; g.lineWidth=1.5; g.beginPath(); g.moveTo(X(i),top); g.lineTo(X(i),top+ph); g.stroke();
     [[RC,yR,RED],[AB,yA,BLUE]].forEach(([arr,y0,col])=>{ g.fillStyle=col; g.beginPath(); g.arc(X(i), y0-arr[i]/M*ph*0.22, 5*u, 0, 7); g.fill(); });
-    g.fillStyle='#56616b'; g.font=`${11*u}px ${FONT}`; g.fillText('線頭的軌跡是最近 4 秒，起伏已放大', px, OH-6*u);
+    g.fillStyle='#56616b'; g.font=`${11*u}px ${FONT}`; g.fillText(`黃線＝胸腹前緣，殘影是最近 5 秒，前後起伏放大 ${FAN_GAIN} 倍`, px, OH-6*u);
     onProg&&onProg(Math.min(1,Math.max(0,t)/(n/fps)));
     return t;
   };
@@ -2987,7 +3000,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const rows=SELF_CONDS.map(c=>{ const r=REC[recId(sid,c)]; if(!r||!r.phone) return ''; const v=r.phone.hasVideo;
       return `<tr><td>${CSHORT[c]}</td><td>${v?`<button class="btn" data-tv="${c}">含呼吸軌跡</button>`:'—'}</td><td>${v?`<button class="btn" data-raw="${c}">原始影片</button>`:'沒有影片'}</td></tr>`; }).join('');
     showInfo('下載影片和資料',`<table class="cmp"><tr><th>節奏</th><th>分析影片</th><th>原始</th></tr>${rows}</table>
-      <p class="small" id="dlMsg">「含呼吸軌跡」會在手機上重播一次並畫上量測線和軌跡，每段約 1 分鐘，期間請不要切換畫面。要給別人重新分析時，請連原始影片一起傳。</p>${this.backupHtml()}`);
+      <p class="small" id="dlMsg">「含呼吸軌跡」會在手機上重播一次，畫上量測線和胸腹前緣的殘影軌跡，每段約 1 分鐘，期間請不要切換畫面。要給別人重新分析時，請連原始影片一起傳。</p>${this.backupHtml()}`);
     this.bindBackup();
     const stamp=sid.slice(5), msg=$('#dlMsg'), btns=()=>$('#infoPopBody').querySelectorAll('[data-tv],[data-raw]');
     $('#infoPopBody').querySelectorAll('[data-raw]').forEach(b=>b.onclick=async()=>{ const c=b.dataset.raw; try{ const bl=await IDB.get('blobs', recId(sid,c)+'_video'); if(!bl) throw new Error('找不到影片'); downloadBlob(`呼吸_${stamp}_${CSHORT[c]}_原始.${/mp4/.test(bl.type)?'mp4':'webm'}`, bl); }catch(e){ msg.innerHTML='<span class="msg-bad">'+escapeHtml(e.message)+'</span>'; } });
