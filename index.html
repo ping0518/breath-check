@@ -1709,7 +1709,7 @@ function saveFiles(files){
   files.forEach((f,i)=>setTimeout(()=>downloadRaw(f.name,f),i*400)); return Promise.resolve('downloaded');
 }
 // 自動上傳到專題小組的 Google 雲端硬碟。組長部署 Apps Script 後，把網址和金鑰填進來；url 空白＝不上傳，也不會問
-const UPLOAD={url:'', key:'PXxqUoCyoHboOU9RRYKQf4XS'};
+const UPLOAD={url:'https://script.google.com/macros/s/AKfycbzabDXFFud_L6t1qP-n4I0jVVS2BDJtGO_mExNZ9jHE6FH4Vrbj7mObDqERS0y_zLGAoQ/exec', key:'PXxqUoCyoHboOU9RRYKQf4XS'};
 let CONSENT={};
 async function saveConsent(){ try{ await IDB.put('blobs','consents',JSON.parse(JSON.stringify(CONSENT))); }catch(e){} }
 function blobB64(b){ return new Promise((ok,no)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]||''); r.onerror=()=>no(r.error); r.readAsDataURL(b); }); }
