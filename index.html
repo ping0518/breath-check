@@ -3148,7 +3148,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
         ])+`<button class="btn snd-test" id="sndTest" type="button">試聽節拍聲</button><p class="small" id="sndMsg" style="margin:4px 0 0"></p><div class="rec-act"><button class="btn primary big" id="recNext" disabled>開始，之後全程聽語音</button><button class="linkbtn" id="selfWhy" type="button">為什麼這樣擺</button></div>`;
       } else if(r.page==='rest'){
         const sec=r.redo?60:r.first?120:60;
-        h=top+`<h2 class="rec-title">${r.redo?'這一段要重錄，先休息':r.first?'坐好，安靜放鬆':'休息一下'}</h2>
+        h=top+`<h2 class="rec-title">${r.redo?'這一段要重錄，先休息':r.first?'坐好，安靜放鬆':'休息一下'}</h2>${r.redo&&r.redoWhy?`<p style="margin:0 0 8px;font-size:18px">${r.redoWhy.includes('rate')?'剛剛的呼吸沒跟上節拍：這次高音吸氣、低音吐氣。':''}${r.redoWhy.includes('belly')?'剛剛肚子被手擋住：這次手垂在身體兩側。':''}</p>`:''}
           <p class="rec-lead">${r.first?'走到椅子坐好，不說話。時間到手機會自動開始錄影。':'下一段：'+escapeHtml(CSHORT[r.cond])+(r.cond==='slow'?'，跟著聲音每分鐘 10 次。':r.cond==='fast'?'，跟著聲音每分鐘 20 次。':'，照平常呼吸。')+'時間到會自動開始。'}</p>
           <div class="rest-paper"><svg viewBox="0 0 320 80" preserveAspectRatio="none" aria-hidden="true"><g class="hp-trace"><path d="M0,40.0 L4,35.7 L8,31.8 L12,28.7 L16,26.7 L20,26.0 L24,26.7 L28,28.7 L32,31.8 L36,35.7 L40,40.0 L44,44.3 L48,48.2 L52,51.3 L56,53.3 L60,54.0 L64,53.3 L68,51.3 L72,48.2 L76,44.3 L80,40.0 L84,35.7 L88,31.8 L92,28.7 L96,26.7 L100,26.0 L104,26.7 L108,28.7 L112,31.8 L116,35.7 L120,40.0 L124,44.3 L128,48.2 L132,51.3 L136,53.3 L140,54.0 L144,53.3 L148,51.3 L152,48.2 L156,44.3 L160,40.0 L164,35.7 L168,31.8 L172,28.7 L176,26.7 L180,26.0 L184,26.7 L188,28.7 L192,31.8 L196,35.7 L200,40.0 L204,44.3 L208,48.2 L212,51.3 L216,53.3 L220,54.0 L224,53.3 L228,51.3 L232,48.2 L236,44.3 L240,40.0 L244,35.7 L248,31.8 L252,28.7 L256,26.7 L260,26.0 L264,26.7 L268,28.7 L272,31.8 L276,35.7 L280,40.0 L284,44.3 L288,48.2 L292,51.3 L296,53.3 L300,54.0 L304,53.3 L308,51.3 L312,48.2 L316,44.3 L320,40.0 L324,35.7 L328,31.8 L332,28.7 L336,26.7 L340,26.0 L344,26.7 L348,28.7 L352,31.8 L356,35.7 L360,40.0 L364,44.3 L368,48.2 L372,51.3 L376,53.3 L380,54.0 L384,53.3 L388,51.3 L392,48.2 L396,44.3 L400,40.0 L404,35.7 L408,31.8 L412,28.7 L416,26.7 L420,26.0 L424,26.7 L428,28.7 L432,31.8 L436,35.7 L440,40.0 L444,44.3 L448,48.2 L452,51.3 L456,53.3 L460,54.0 L464,53.3 L468,51.3 L472,48.2 L476,44.3 L480,40.0 L484,35.7 L488,31.8 L492,28.7 L496,26.7 L500,26.0 L504,26.7 L508,28.7 L512,31.8 L516,35.7 L520,40.0 L524,44.3 L528,48.2 L532,51.3 L536,53.3 L540,54.0 L544,53.3 L548,51.3 L552,48.2 L556,44.3 L560,40.0" fill="none" stroke="var(--accent)" stroke-width="2.4" vector-effect="non-scaling-stroke" opacity=".55"/></g></svg><div class="rec-timer" id="recTimer" aria-live="polite">${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}</div></div>
           <div class="rec-act"><button class="btn big" id="selfQuit">結束檢測</button></div>`;
@@ -3164,7 +3164,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       const why=$('#selfWhy'); if(why) why.onclick=()=>showInfo('為什麼這樣擺',`<ul><li>坐著量比站著準，站著身體會微微晃動（Romano et al., 2021）。</li><li>距離約 1.2 公尺：坐姿相機量呼吸的研究用這個距離（Massaroni et al., 2019）。</li><li>寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）。</li><li>手放在大腿上，前臂會擋住肚子，量不到（本專題預錄試測）。</li><li><b>下胸</b>是劍突到最下面肋骨邊緣之間的一段，這是實驗室把胸壁分成上胸、下胸、肚子三區的方法（Ferrigno et al., 1994；嶺榮娟，2011）。鏡頭對準這一段，胸口和肚子在畫面裡才不會變形；相機會再自動檢查高度（本專題規定）。</li></ul>`);
       const q=$('#selfQuit'); if(q) q.onclick=()=>this.selfQuit();
       if(r.page==='rest'){ const sec=r.redo?60:r.first?120:60, end=Date.now()+sec*1000, said={};
-        say(r.redo?'剛剛這段畫面不太清楚，我們再錄一次。先休息一分鐘。身體不要動，手垂在旁邊就好。':r.first?'先去椅子坐好。放輕鬆，休息兩分鐘。時間到了，手機會自己開始錄。':'好，這段錄好了。休息一分鐘。'+(r.cond==='slow'?'下一段是慢呼吸，跟著聲音就好。高的聲音吸氣，低的聲音吐氣。':r.cond==='fast'?'下一段是快呼吸，會快一點。一樣跟著聲音，高的吸氣，低的吐氣。':'下一段，照平常那樣呼吸就好。'));
+        say(r.redo?this.redoSay(r):r.first?'先去椅子坐好。放輕鬆，休息兩分鐘。時間到了，手機會自己開始錄。':'好，這段錄好了。休息一分鐘。'+(r.cond==='slow'?'下一段是慢呼吸，跟著聲音就好。高的聲音吸氣，低的聲音吐氣。':r.cond==='fast'?'下一段是快呼吸，會快一點。一樣跟著聲音，高的吸氣，低的吐氣。':'下一段，照平常那樣呼吸就好。'));
         this.restTimer=setInterval(()=>{ const left=Math.max(0,Math.ceil((end-Date.now())/1000)), t=$('#recTimer'); if(!t){ clearInterval(this.restTimer); return; }
           t.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
           const cue={60:'還有一分鐘。',30:'還有三十秒。',10:'再十秒就開始了。',3:'三',2:'二',1:'一'}[left];
@@ -3352,6 +3352,10 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
   startSelf(){ const d=new Date(), z=n=>String(n).padStart(2,'0');
     const sid=`self-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}${z(d.getHours())}${z(d.getMinutes())}`;
     this.preset={subj:sid, cond:'natural', self:true, first:true, page:UPLOAD.url?'consent':'info'}; if(location.hash==='#cap') this.applyPreset(); else location.hash='cap'; },
+  redoSay(r){ const w=r.redoWhy||[];
+    if(w.includes('rate')) return `剛剛這段算出來每分鐘${isF(r.redoRR)?Math.round(r.redoRR):'算不出'}次，跟節拍差太多，我們再錄一次。這次高的聲音吸氣，低的聲音吐氣，跟著聲音就好。`+(w.includes('belly')?'手也要垂在身體兩側。':'')+'先休息一分鐘。';
+    if(w.includes('belly')) return '剛剛這段肚子被擋住了，我們再錄一次。手垂在身體兩側，不要放在大腿上，也不要擋在肚子前面。先休息一分鐘。';
+    return '剛剛這段畫面不太清楚，我們再錄一次。先休息一分鐘。身體不要動，手垂在旁邊就好。'; },
   async saveSelf(R){
     const r0=this.rec, sj=r0.subj, c=r0.cond, v=cap.rec.side, a=R.side, box=$('#capDone');
     const b=a&&a.br&&!a.br.error?a.br:null, num=x=>isF(x)?+x.toFixed(4):null, okPct=v?v.okPct:0;
@@ -3360,6 +3364,16 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const rec=getRec(sj,c);
     const dat=resampleCap(v);
     rec.phone={rr:num(b.rr), phase:num(b.phase), rcPct:num(a.rcPct), nBreaths:b.breaths.length, okPct:num(okPct), self:true, savedAt:new Date().toISOString(), startedAt:v.startedAt?new Date(v.startedAt).toISOString():'', winSec:CAP_DUR, calib:CALIBS[sj]||null, p2:analyzePersonal(dat), lead:v.lead||0, hasVideo:false};
+    // 自動檢查（2026-12-16 使用者：資料要準）：
+    // ① 慢、快呼吸有節拍，算出來的次數和節拍差超過每分鐘 2 次就算不準（Padaki et al., 2026 指出醫療器材呼吸頻率的 FDA 標準是誤差 2 次／分以內；該文未附出處，可信度中）
+    // ② 肚子被擋住、算不出胸口和肚子的比例
+    // 不準的話先重錄一次；重錄還是不準，就照存、標記「不準」，不再要受測者重錄（本專題規定）
+    { const m=rec.phone.p2||rec.phone, bpm=condBpm({cond:c}), why=[];
+      if(bpm && !(isF(m.rr) && Math.abs(m.rr-bpm)<=2)) why.push('rate');
+      if(!isF(m.rcPct)) why.push('belly');
+      const key=sj+'|'+c; this.redoN=this.redoN||{};
+      rec.phone.qc={ok:!why.length, why, bpm:bpm||null, tries:(this.redoN[key]||0)+1};
+      if(why.length && !this.redoN[key]){ this.redoN[key]=1; box.hidden=true; this.preset={subj:sj, cond:c, self:true, page:'rest', redo:true, redoWhy:why, redoRR:m.rr}; this.applyPreset(); return; } }
     if(v.blob){ const err=await putVideo(rec.id, v.blob); if(err) rec.phone.videoErr=err; else { rec.phone.hasVideo=true; rec.phone.mime=v.blob.type||''; } }
     else rec.phone.videoErr=v.recErr||'沒有錄到影片';
     try{ await IDB.put('blobs', rec.id+'_cap', dat); await putRec(rec); }
@@ -3467,7 +3481,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       </div>
       ${ch===null?'<p class="small res-up" style="margin:0 0 8px">肚子被手臂擋住，這次量不到胸口和肚子的比例和同步；下次手垂在身體兩側再測。</p>':''}
       ${ch!==null?`<div class="split res-split" role="img" aria-label="胸口 ${ch}%，肚子 ${100-ch}%"><i style="width:${ch}%;background:var(--chest-c)"></i><i style="width:${100-ch}%;background:var(--belly-c)"></i></div>`:''}
-      <table class="cmp res-cmp"><tr><th>三段比較</th><th>次／分</th><th>胸口</th><th>時間差</th></tr>${SELF_CONDS.map(c=>{ const q=C[c]&&(C[c].p2||C[c]); return `<tr><td>${CSHORT[c]}</td><td>${q?fmt(q.rr,0):'—'}</td><td>${q&&isF(q.rcPct)?fmt(q.rcPct,0)+'%':'—'}</td><td>${q?fmt(q.phase,0)+'°':'—'}</td></tr>`; }).join('')}</table>
+      <table class="cmp res-cmp"><tr><th>三段比較</th><th>次／分</th><th>胸口</th><th>時間差</th></tr>${SELF_CONDS.map(c=>{ const q=C[c]&&(C[c].p2||C[c]); const qc=C[c]&&C[c].qc, flag=qc&&!qc.ok?'<small class="msg-bad" style="display:block;font-size:13px">'+(qc.why.includes('rate')?'沒跟上節拍':'肚子被擋住')+'</small>':''; return `<tr><td>${CSHORT[c]}${flag}</td><td>${q?fmt(q.rr,0):'—'}</td><td>${q&&isF(q.rcPct)?fmt(q.rcPct,0)+'%':'—'}</td><td>${q?fmt(q.phase,0)+'°':'—'}</td></tr>`; }).join('')}</table>
       <div class="res-tools"><button class="btn" id="selfVid" type="button">查看軌跡</button><button class="btn" id="selfDl" type="button">存檔</button><button class="btn" id="selfWhy2" type="button">數字怎麼看</button></div>
       <p class="small res-up" id="upMsg">${UPLOAD.url&&CONSENT[sid]===true?'準備上傳…':'正在準備呼吸軌跡…'}</p>
       <p class="small res-note">描述胸廓動作，不是診斷。</p>
@@ -3540,7 +3554,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     if($('#subjId')) $('#subjId').value=p.subj;
     $('#capSetup').hidden=false; $('#capShoot').hidden=true; $('#capDone').hidden=true; $('#results').hidden=true;
     setStepper(0);
-    if(p.self){ this.rec={subj:p.subj, cond:p.cond, self:true, first:!!p.first, redo:!!p.redo, page:p.page||'rest'}; fitMode(); this.recRender(); requestAnimationFrame(()=>window.scrollTo(0,0)); return; }
+    if(p.self){ this.rec={subj:p.subj, cond:p.cond, self:true, first:!!p.first, redo:!!p.redo, redoWhy:p.redoWhy||null, redoRR:p.redoRR, page:p.page||'rest'}; fitMode(); this.recRender(); requestAnimationFrame(()=>window.scrollTo(0,0)); return; }
     const first=!this.readySubj[p.subj] && !EXP_ALL.some(c=>{ const r=REC[recId(p.subj,c)]; return r&&r.phone; });
     this.rec={subj:p.subj, cond:p.cond, first, page: first?'info':'rest'};
     this.recRender();
@@ -3699,9 +3713,9 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     this.bindBackup2();
   },
   csvText(sid){ return '\ufeff'+this.csvRows(sid).map(x=>x.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'); },
-  csvRows(sid){ { const L=[['受測者','年齡','身高','體重','條件','手機呼吸頻率','手機相位角','手機相位角_交互相關','有效畫面_%','胸廓位移占比_%','IMU呼吸頻率','IMU相位角','人工計數1','人工計數2','人工呼吸頻率','操作者','錄影時間','來源','分析秒數','劍突_%','肋骨邊緣_%','肚臍_%','個人分區_胸廓位移占比_%','個人分區_相位角','量測線','固定分區_呼吸頻率','固定分區_胸廓位移占比_%','固定分區_相位角']];
+  csvRows(sid){ { const L=[['受測者','年齡','身高','體重','條件','手機呼吸頻率','手機相位角','手機相位角_交互相關','有效畫面_%','胸廓位移占比_%','IMU呼吸頻率','IMU相位角','人工計數1','人工計數2','人工呼吸頻率','操作者','錄影時間','來源','分析秒數','劍突_%','肋骨邊緣_%','肚臍_%','個人分區_胸廓位移占比_%','個人分區_相位角','量測線','固定分區_呼吸頻率','固定分區_胸廓位移占比_%','固定分區_相位角','自動檢查']];
       Object.values(REC).filter(r=>(r.phone||r.count)&&(!sid||r.subj===sid)).sort((a,b)=>a.id.localeCompare(b.id)).forEach(r=>{ const p=r.phone||{}, b=r.belt||{}, c=r.count||{}; const si=SUBJ_INFO[r.subj]||{}; const m=p.p2||p;   // 2026-12-16：結果頁、CSV、試算表、軌跡影片都用同一組數字（有找位置就用個人分區）
-      L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],m.rr??'',m.phase??'',p.phaseX??'',p.okPct??'',m.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?(p.hasVideo?'網站錄影（有影片）':'網站錄影（沒有影片'+(p.videoErr?'：'+p.videoErr:'')+'）'):''),p.winSec??'',p.calib?+(p.calib.fx*100).toFixed(1):'',p.calib?+(p.calib.fm*100).toFixed(1):'',p.calib&&isF(p.calib.fn)?+(p.calib.fn*100).toFixed(1):'',p.p2?p.p2.rcPct??'':'',p.p2?p.p2.phase??'':'',p.p2?'個人分區（找位置）':'固定分區',p.rr??'',p.rcPct??'',p.phase??'']); });
+      L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],m.rr??'',m.phase??'',p.phaseX??'',p.okPct??'',m.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?(p.hasVideo?'網站錄影（有影片）':'網站錄影（沒有影片'+(p.videoErr?'：'+p.videoErr:'')+'）'):''),p.winSec??'',p.calib?+(p.calib.fx*100).toFixed(1):'',p.calib?+(p.calib.fm*100).toFixed(1):'',p.calib&&isF(p.calib.fn)?+(p.calib.fn*100).toFixed(1):'',p.p2?p.p2.rcPct??'':'',p.p2?p.p2.phase??'':'',p.p2?'個人分區（找位置）':'固定分區',p.rr??'',p.rcPct??'',p.phase??'',!p.qc?'':p.qc.ok?'通過':'不準：'+p.qc.why.map(w=>w==='rate'?'次數和節拍差超過 2 次／分':'肚子被擋住').join('、')+(p.qc.tries>1?'（重錄後）':'')]); });
       if(!USE_IMU) L.forEach((row,i)=>{ L[i]=row.filter((_,j)=>j!==10&&j!==11); });
       return L; }
   },
