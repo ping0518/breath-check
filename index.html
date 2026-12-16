@@ -213,6 +213,10 @@ canvas{width:100%;display:block}
 .cap-count:empty{display:none}
 /* 自我檢測時人坐在 1.2 公尺外、側對手機，看不清小字：錄影畫面只留大字狀態，細節交給語音（2026-12-16 UI 測試；本專題自訂） */
 .cap-big{display:none}
+.setup-cam{position:relative;background:#000;border-radius:14px;overflow:hidden;height:min(46dvh,420px);margin:6px 0 10px}
+.setup-cam video,.setup-cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.setup-steps{margin:0 0 8px;padding-left:1.3em;font-size:18px;line-height:1.5}
+.setup-steps li{margin:2px 0}
 body.self-cap .cap-big{display:flex;align-items:center;justify-content:center;gap:12px;min-height:72px;padding:10px 14px;border-radius:14px;font-size:26px;font-weight:800;line-height:1.2;text-align:center;color:#fff;background:#5c6b7a}
 body.self-cap .cap-big[data-k=warn]{background:#f1b100;color:#1d1d1d}
 body.self-cap .cap-big[data-k=ok]{background:#2b8a3e}
@@ -2416,7 +2420,7 @@ async function saveCalibs(){ try{ await IDB.put('blobs','calibs',JSON.parse(JSON
 function calibTick(now){
   const P=cap.sm, st=cap.cal; $('#capBanner').textContent=st.msg;
   if(now-(st.t0w||st.t0)>12000){   // 每次等 12 秒、最多兩次（2026-12-16 UI 測試：原本 25 秒太久；本專題自訂）
-     if(!st.retried){ st.retried=1; st.t0=now; st.t0w=0; st.buf=[]; speak(st.step===1?'再試一次。手指按在胸口中間最下面那塊骨頭，不要動。':st.step===2?'再試一次。手指按在最下面那根肋骨的邊緣，不要動。':'再試一次。手指按在肚臍上，不要動。'); }
+     if(!st.retried){ st.retried=1; st.t0=now; st.t0w=0; st.buf=[]; speak(st.step===1?'再試一次。手指沿著胸骨往下，按在劍突，就是最下面尖尖的地方，不要動。':st.step===2?'再試一次。手指按在肚臍上，不要動。':'再試一次。手從腋下沿著身體側邊往下摸，按在最下面那根肋骨的邊緣，不要動。'); }
     else { speak('沒看到你的手指，沒關係，這次直接量。手放下來，垂在旁邊就好。'); cap.calSkip=cap.session.subj; cap.cal=null; cap.state='align'; cap.okSince=null; } return; }
   if(!P) return;
   // 語音還在講、或換步驟不到 2.5 秒，先不記（2026-12-16 測試：肋骨下緣的語音還沒講完，位置就被記下了）
@@ -2427,15 +2431,15 @@ function calibTick(now){
   const ax=hp.x-sh.x, ay=hp.y-sh.y, L2=ax*ax+ay*ay; if(L2<400) return;
   const f=((tip.x-sh.x)*ax+(tip.y-sh.y)*ay)/L2;
   st.buf.push({t:now,f}); st.buf=st.buf.filter(b=>now-b.t<=2000);
-  const lo=st.step===1?0.15:st.step===2?(st.fx+0.05):(st.fm+0.03), hi=st.step===1?0.7:st.step===2?0.92:0.98;
+  const lo=st.step===1?0.15:st.step===2?(st.fx+0.15):(st.fx+0.03), hi=st.step===1?0.7:st.step===2?0.95:(st.fn-0.03);   // 2026-12-16 改順序：劍突 → 肚臍 → 肋骨下緣（使用者建議，沿著身體一路往下摸比較好找）；肋骨下緣一定在劍突和肚臍之間
   if(st.buf.length<10 || now-st.buf[0].t<1800) return;
   const fs=st.buf.map(b=>b.f), mn=Math.min(...fs), mx=Math.max(...fs), med=fs.slice().sort((a,b)=>a-b)[fs.length>>1];
   if(mx-mn>0.035 || med<lo || med>hi) return;
-  if(st.step===1){ st.fx=med; st.step=2; st.t0=now; st.t0w=0; st.buf=[]; st.retried=0; st.msg='找位置 2／3：手指按住最下面那根肋骨的邊緣，停 3 秒';
-    speak('好，第一個記住了。第二個：手從胸口往旁邊、往下摸，摸到最下面那根肋骨的邊緣，就是肋骨和肚子交界的地方。按住不要動，三秒。'); try{ navigator.vibrate&&navigator.vibrate(80); }catch(e){} return; }
-  if(st.step===2){ st.fm=med; st.step=3; st.t0=now; st.t0w=0; st.buf=[]; st.retried=0; st.msg='找位置 3／3：手指按住肚臍，停 3 秒';
-    speak('好，第二個記住了。最後一個：手指按在肚臍上。按住不要動，三秒。'); try{ navigator.vibrate&&navigator.vibrate(80); }catch(e){} return; }
-  const c={fx:+st.fx.toFixed(4), fm:+st.fm.toFixed(4), fn:+med.toFixed(4), at:new Date().toISOString()};
+  if(st.step===1){ st.fx=med; st.step=2; st.t0=now; st.t0w=0; st.buf=[]; st.retried=0; st.msg='找位置 2／3：從劍突往下摸到肚臍，按住，停 3 秒';
+    speak('好，第一個記住了。第二個：從劍突繼續往下摸，摸到肚臍，按住不要動，三秒。'); try{ navigator.vibrate&&navigator.vibrate(80); }catch(e){} return; }
+  if(st.step===2){ st.fn=med; st.step=3; st.t0=now; st.t0w=0; st.buf=[]; st.retried=0; st.msg='找位置 3／3：從腋下沿身體側邊往下，按住肋骨下緣，停 3 秒';
+    speak('好，第二個記住了。最後一個：手從腋下沿著身體側邊往下摸，摸到最下面那根肋骨的邊緣，這裡是肋骨下緣。按住不要動，三秒。'); try{ navigator.vibrate&&navigator.vibrate(80); }catch(e){} return; }
+  const c={fx:+st.fx.toFixed(4), fm:+med.toFixed(4), fn:+st.fn.toFixed(4), at:new Date().toISOString()};
   CALIBS[cap.session.subj]=c; CUR_CAL=calFracs(c); saveCalibs();
   speak('好，記住了。手放下來，垂在旁邊，身體不要動。'); cap.cal=null; cap.state='align'; cap.okSince=null; if(cap.pos) cap.pos.lastSay=now;
 }
@@ -2467,11 +2471,13 @@ function ttsBusy(){ const n=performance.now(); return n<TTS.end && n<TTS.est+300
 function ttsQuiet(ms){ const n=performance.now(); return !ttsBusy() && n-Math.min(TTS.end,TTS.est+3000)>=ms; }
 function tts(t){ if(!window.speechSynthesis) return;
   const wait=TTS.hold-performance.now(); if(wait>0){ const g=TTS.gen; setTimeout(()=>{ if(g===TTS.gen) tts(t); },wait); return; }   // 錄完先安靜一下再說話
-  try{ speechSynthesis.cancel(); const g=++TTS.gen, parts=(String(t).match(/[^。！？]+[。！？]?/g)||[]).map(x=>x.trim()).filter(Boolean);
-    TTS.est=performance.now()+String(t).length*300/TTS_RATE+600; TTS.end=Infinity;
-    parts.forEach((x,i)=>{ const u=new SpeechSynthesisUtterance(x); u.lang='zh-TW'; if(ttsVoice) u.voice=ttsVoice; u.rate=TTS_RATE; u.pitch=1;
+  // iPhone：剛 cancel 就馬上 speak，新的話有時會被吃掉，之後整個沒聲音（2026-12-16 重錄時沒聲音）。有在講才 cancel，並等一下再講
+  try{ const busy=speechSynthesis.speaking||speechSynthesis.pending; if(busy) speechSynthesis.cancel(); try{ speechSynthesis.resume(); }catch(e){} const g=++TTS.gen, parts=(String(t).match(/[^。！？]+[。！？]?/g)||[]).map(x=>x.trim()).filter(Boolean);
+    TTS.est=performance.now()+String(t).length*300/TTS_RATE+600+(busy?150:0); TTS.end=Infinity;
+    const go=()=>{ if(g!==TTS.gen) return; parts.forEach((x,i)=>{ const u=new SpeechSynthesisUtterance(x); u.lang='zh-TW'; if(ttsVoice) u.voice=ttsVoice; u.rate=TTS_RATE; u.pitch=1;
       if(i===parts.length-1) u.onend=u.onerror=()=>{ if(g===TTS.gen) TTS.end=performance.now(); };
-      speechSynthesis.speak(u); });
+      speechSynthesis.speak(u); }); };
+    if(busy) setTimeout(go,150); else go();
     if(!parts.length) TTS.end=performance.now(); }catch(e){ TTS.end=performance.now(); } }
 function say(t){ tts(t); }
 function showInfo(title,html){ $('#infoPopT').textContent=title; $('#infoPopBody').innerHTML=html; $('#infoPop').hidden=false; $('#infoPopClose').focus(); }
@@ -2755,7 +2761,7 @@ function capState(allOk, fr, now, items){
       if(!ps.okSaid && !talking && now-cap.okSince>800){ ps.okSaid=true; say1(cap.lead&&!calibNeeded()?'位置可以了，不要動。開始後先憋氣，我會從五數到一。':'位置可以了，先不要動。'); }
       const left=3-(now-cap.okSince)/1000;
       if(auto){ $('#capBanner').textContent= left>0?`條件符合，${left.toFixed(1)} 秒後開始…`:'條件符合，等語音講完就開始';
-        if(left<=0 && ps.okSaid && ttsQuiet(1500)){ if(calibNeeded()){ cap.state='calib'; cap.cal={step:1,t0:now,buf:[],msg:'找位置 1／3：手指按住胸口中間最下面的骨頭，停 3 秒'}; speak('錄之前，要找三個位置。第一個：用靠近鏡頭那隻手，摸著胸口中間的骨頭往下滑，摸到最下面那一小塊，按著不要動，三秒。'); } else capBeginCountdown(); } }
+        if(left<=0 && ps.okSaid && ttsQuiet(1500)){ if(calibNeeded()){ cap.state='calib'; cap.cal={step:1,t0:now,buf:[],msg:'找位置 1／3：手指沿胸骨往下，按住劍突（最下面尖尖的地方），停 3 秒'}; speak('錄之前，要找三個位置。第一個：用靠近鏡頭那隻手，手指沿著胸骨往下摸，摸到最下面尖尖的地方，這裡是劍突。按著不要動，三秒。'); } else capBeginCountdown(); } }
       else $('#capBanner').textContent='條件符合，可以開始錄影';
     } else {
       ps.badSince=ps.badSince??now; if(now-ps.badSince>700) cap.okSince=null;   // 只閃一下不重算
@@ -2770,7 +2776,7 @@ function capState(allOk, fr, now, items){
         const cnt={}; let top=null; for(const h of ps.hist){ cnt[h.it.label]=(cnt[h.it.label]||0)+1; if(!top||cnt[h.it.label]>cnt[top.label]) top=h.it; }
         const share=cnt[top.label]/ps.hist.length, span=now-ps.hist[0].t;
         const stable=span>2000 && share>=0.5, gap=now-ps.lastSay>7000, again=!ps.said[top.label] || now-ps.said[top.label]>15000;
-        if(!talking && ((stable && gap && again) || now-ps.lastSay>12000)) say1(selfHint(top), top.label);
+        if((!talking && ((stable && gap && again) || now-ps.lastSay>12000)) || now-ps.lastSay>20000) say1(selfHint(top), top.label);   // 超過 20 秒沒講話就一定講（2026-12-16：重錄後一直沒聲音）
       }
     }
   } else if(cap.state==='countdown'){
@@ -2778,27 +2784,32 @@ function capState(allOk, fr, now, items){
   } else if(cap.state==='recording'){
     const t=(now-cap.recStart)/1000, L=cap.lead||0, tt=t-L;   // tt：扣掉對時段後的分析時間
     cap.frames.push(fr && fr.ok ? Object.assign({},fr,{t}) : {t, ok:false});
+    if(!L && !cap.cues.metro){ cap.cues.metro=1; const b=condBpm(); if(b) metroStart(b); }   // 組員模式（沒有憋氣對時）一開始就放節拍
     if(L && t<SYNC_HOLD){ $('#capBanner').textContent=`● 憋氣，還有 ${Math.ceil(SYNC_HOLD-t)} 秒`; const k=Math.floor(t); if(k>=1 && !cap.cues['h'+k]){ cap.cues['h'+k]=1; speak(['','四','三','二','一'][k]); } }
-    else if(L && t<L){ if(!cap.cues.breathe){ cap.cues.breathe=1; speak('好，放鬆。'+condSay()); } $('#capBanner').textContent='● 對時完成：'+condSay(); }
+    else if(L && t<L){
+      // 2026-12-16 使用者：不要一邊講一邊錄。憋氣完先講完怎麼呼吸，講完才開始；慢、快呼吸講完才放節拍，第一個呼吸當練習不分析（本專題規定）
+      const bp=condBpm();
+      if(!cap.cues.breathe){ cap.cues.breathe=1; cap.cues.brT=now; cap.lead=99; speak(bp?'好，放鬆。接下來跟著聲音呼吸：聽到高音吸氣，聽到低音吐氣。好，開始。':'好，放鬆。'+condSay()+'好，開始。'); }
+      if(!cap.cues.go && (ttsQuiet(bp?500:800) || now-cap.cues.brT>20000)){ cap.cues.go=1; if(bp){ metroStart(bp); cap.lead=+(t+60/bp).toFixed(2); } else cap.lead=+t.toFixed(2); }
+      $('#capBanner').textContent='● 準備：'+condSay(); }
     else if(!allOk){ cap.badSince = cap.badSince ?? now; if(now-cap.badSince>2000){ $('#capBanner').textContent='⚠ 受測者姿勢或位置跑掉，請回到標記並保持不動'; if(!cap.cues.warned){ speak('坐回原來的位置，不要動。'); cap.cues.warned=now; } } }
     else { cap.badSince=null; $('#capBanner').textContent='● 錄影中：'+condSay(); if(cap.cues.warned && now-cap.cues.warned>8000) cap.cues.warned=0; }
-    if(tt>=0 && !cap.cues.metro){ cap.cues.metro=1; const b=condBpm(); if(b) metroStart(b); }
     if(!cap.snap && tt>=CAP_DUR/2 && fr && fr.ok) cap.snap={url:cap.cv.toDataURL('image/jpeg',0.85), fr:Object.assign({},fr,{t:tt}), W:cap.W, H:cap.H};
     $('#capProg').style.width=Math.min(100,Math.max(0,tt)/CAP_DUR*100).toFixed(1)+'%';
-    $('#capTime').textContent= tt<0 ? `對時中 ${Math.floor(t)} / ${L} 秒` : `錄影中 ${Math.floor(tt)} / ${CAP_DUR} 秒`;
+    $('#capTime').textContent= tt<0 ? (L>=99?'準備中':`對時中 ${Math.floor(t)} / ${L} 秒`) : `錄影中 ${Math.floor(tt)} / ${CAP_DUR} 秒`;
     const bpm=condBpm();   // 慢、快呼吸跟著節拍時不插話，只在畫面顯示時間（2026-12-16 使用者：講話會打斷呼吸）
     if(!bpm && tt>=CAP_DUR/2 && !cap.cues.half){ cap.cues.half=1; speak('一半了，很好，繼續。'); }
     if(!bpm && tt>=CAP_DUR-10 && !cap.cues.ten){ cap.cues.ten=1; speak('還有十秒。'); }
     // 跟節拍時，等最後一次吐氣做完（週期結束）才停（2026-12-16 使用者：最後一下還沒吐完就開始說話）
     const mt=bpm&&metro.t0? (now-metro.t0)/1000 : null, per=bpm?60/bpm:0;
-    if(mt!==null ? (mt>=Math.ceil((CAP_DUR-0.05)/per)*per+0.3 || tt>=CAP_DUR+per+1) : tt>=CAP_DUR) capStopRecording();
+    if(mt!==null ? (mt>=Math.ceil((CAP_DUR+(cap.cues.go?per:0)-0.05)/per)*per+0.3 || tt>=CAP_DUR+per+1) : tt>=CAP_DUR) capStopRecording();   // 節拍從練習的那個呼吸開始算
   }
 }
 const BIG_SHORT={'偵測到受測者':'看不到人','頭頂到髖部完整入鏡':'身體沒有完整入鏡','拍攝距離':'距離不對','左右置中':'沒有在畫面中間','鏡頭對準下胸':'鏡頭高度不對','正側面對鏡頭':'轉成正側面','雙手垂放在身體兩側':'手放到身體兩側','軀幹輪廓量測':'看不清楚身體邊緣'};
 function capBigUpd(items, allOk, now){
   const el=$('#capBig'); if(!el || !document.body.classList.contains('self-cap')) return;
   let k='wait', h='';
-  if(cap.state==='calib'){ k='hold'; h= !cap.cal||cap.cal.step===1 ? '1／3 手指按住胸口下端' : cap.cal.step===2 ? '2／3 手指按住肋骨下緣' : '3／3 手指按住肚臍'; }
+  if(cap.state==='calib'){ k='hold'; h= !cap.cal||cap.cal.step===1 ? '1／3 手指按住劍突' : cap.cal.step===2 ? '2／3 手指按住肚臍' : '3／3 手指按住肋骨下緣'; }
   else if(cap.state==='align'){ if(allOk){ k='ok'; h='很好，不要動'; } else { k='warn'; const f=items.find(i=>i.block&&!i.ok); h= f ? (BIG_SHORT[f.label] || (/^手機水平/.test(f.label)?'手機沒有放正':f.label)) : '調整姿勢'; } }
   else if(cap.state==='countdown'){ k='ok'; h='準備開始'; }
   else if(cap.state==='recording'){ const t=(now-cap.recStart)/1000, L=cap.lead||0, tt=t-L, left=Math.max(0,Math.ceil(CAP_DUR-Math.max(0,tt)));
@@ -2830,7 +2841,7 @@ function capStartRecording(){
     }catch(e){ console.warn('MediaRecorder 失敗，僅保存量測資料',e); cap.recorder=null; cap.recErr='這個瀏覽器不能錄影片（'+(e&&e.name||'')+'）'; }
   } else cap.recErr='這個瀏覽器不能錄影片';
   cap.recStart=performance.now(); cap.recWall=new Date(); cap.state='recording';
-  speak(cap.lead ? '開始，憋氣。五' : '開始錄了。'+condSay());
+  speak(cap.lead ? '開始憋氣。五' : '開始錄了。'+condSay());
   $('#capSkip').hidden=true;
 }
 function capStopRecording(){
@@ -3100,7 +3111,7 @@ const SELF_CONDS=['natural','slow','fast'], SELF_STEPS=[['prep','準備'],['rest
 const REC_STEPS=[['info','資料'],['equip','器材'],['setup','架設'],['rest','休息'],['belt','IMU'],['cam','錄影'],['done','完成']].filter(x=>USE_IMU||x[0]!=='belt');
 const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, countState:null, rec:null, readySubj:{}, restTimer:null,
   recHead(page){ const r=this.rec||{};
-    if(r.self){ const S=SELF_STEPS, pg=(page==='consent'||page==='info')?'prep':page, k=S.findIndex(x=>x[0]===pg), i=SELF_CONDS.indexOf(r.cond);
+    if(r.self){ const S=SELF_STEPS, pg=(page==='consent'||page==='info'||page==='setup')?'prep':page, k=S.findIndex(x=>x[0]===pg), i=SELF_CONDS.indexOf(r.cond);
       return `<div class="rec-head"><div class="rec-who">第 ${i+1} 段，共 3 段：${escapeHtml(CSHORT[r.cond]||'')}${r.cond==='slow'?'（每分鐘 10 次）':r.cond==='fast'?'（每分鐘 20 次）':''}</div>
       <ol class="rec-steps">${S.map((x,j)=>`<li class="${j===k?'on':j<k?'done':''}">${x[1]}</li>`).join('')}</ol></div>`; }
     const k=REC_STEPS.findIndex(x=>x[0]===page);
@@ -3146,6 +3157,12 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
           ['坐<b>沒有椅背、扶手</b>的椅子，手<b>垂在兩側</b>，穿<b>貼身素色</b>上衣',''],
           ['手機音量按到<b>最大</b>，按下面「試聽節拍聲」，聽得到高音和低音',''],
         ])+`<button class="btn snd-test" id="sndTest" type="button">試聽節拍聲</button><p class="small" id="sndMsg" style="margin:4px 0 0"></p><div class="rec-act"><button class="btn primary big" id="recNext" disabled>開始，之後全程聽語音</button><button class="linkbtn" id="selfWhy" type="button">為什麼這樣擺</button></div>`;
+      } else if(r.page==='setup'){
+        // 先看螢幕擺好椅子和手機，再去坐（2026-12-16 使用者：坐下後看不到螢幕，只靠語音一直調很難懂）
+        h=top+`<h2 class="rec-title">先看螢幕，把椅子對準中線</h2>
+          <div class="setup-cam"><video id="setupVid" playsinline muted autoplay></video><canvas id="setupOv"></canvas></div>
+          <ol class="setup-steps"><li>椅子搬到畫面中間那條<b>白色直線</b>上，椅子側面對著手機</li><li>手機要<b>完全直立</b>：右上角的泡泡進到小圓圈、變<b>綠色</b></li><li>好了按下面的按鈕，再去坐下</li></ol>
+          <div class="rec-act"><button class="btn primary big" id="setupOk">椅子擺好了，去坐下</button></div>`;
       } else if(r.page==='rest'){
         const sec=r.redo?60:r.first?120:60;
         h=top+`<h2 class="rec-title">${r.redo?'這一段要重錄，先休息':r.first?'坐好，安靜放鬆':'休息一下'}</h2>${r.redo&&r.redoWhy?`<p style="margin:0 0 8px;font-size:18px">${r.redoWhy.includes('rate')?'剛剛的呼吸沒跟上節拍：這次高音吸氣、低音吐氣。':''}${r.redoWhy.includes('belly')?'剛剛肚子被手擋住：這次手垂在身體兩側。':''}</p>`:''}
@@ -3159,12 +3176,22 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       el.innerHTML=h;
       const boxes=[...el.querySelectorAll('.rec-list input[type=checkbox]')], nb=$('#recNext');
       if(nb && boxes.length){ const upd=()=>{ nb.disabled=!boxes.every(b=>b.checked); }; boxes.forEach(b=>b.onchange=upd); upd(); }
-      if(nb) nb.onclick=async()=>{ enableMotion(); /* iPhone 量手機角度要在按下按鈕當下取得允許，之後才能提醒手機有沒有仰 */ nb.disabled=true; nb.textContent='準備中…'; await this.selfUnlock(); r.page='rest'; this.recRender(); };
+      if(nb) nb.onclick=async()=>{ enableMotion(); /* iPhone 量手機角度要在按下按鈕當下取得允許，之後才能提醒手機有沒有仰 */ nb.disabled=true; nb.textContent='準備中…'; await this.selfUnlock(); r.page=r.first?'setup':'rest'; this.recRender(); };
       const snd=$('#sndTest'); if(snd) snd.onclick=()=>{ metroTest(); $('#sndMsg').textContent='先高音（吸氣）、再低音（吐氣）。太小聲就按手機側邊的音量鍵調大，再按一次試聽；還是聽不到，檢查是不是開了靜音。'; };
       const why=$('#selfWhy'); if(why) why.onclick=()=>showInfo('為什麼這樣擺',`<ul><li>坐著量比站著準，站著身體會微微晃動（Romano et al., 2021）。</li><li>距離約 1.2 公尺：坐姿相機量呼吸的研究用這個距離（Massaroni et al., 2019）。</li><li>寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）。</li><li>手放在大腿上，前臂會擋住肚子，量不到（本專題預錄試測）。</li><li><b>下胸</b>是劍突到最下面肋骨邊緣之間的一段，這是實驗室把胸壁分成上胸、下胸、肚子三區的方法（Ferrigno et al., 1994；嶺榮娟，2011）。鏡頭對準這一段，胸口和肚子在畫面裡才不會變形；相機會再自動檢查高度（本專題規定）。</li></ul>`);
       const q=$('#selfQuit'); if(q) q.onclick=()=>this.selfQuit();
+      if(r.page==='setup'){ const v=$('#setupVid'), cv=$('#setupOv');
+        say('先站在手機前面看螢幕。把椅子搬到畫面中間那條白色直線上，椅子側面對著手機。手機要完全直立，右上角的泡泡進到小圓圈、變綠色。擺好了，按下面的按鈕，再去坐下。');
+        openCam('environment').then(st=>{ v.srcObject=st; v.play().catch(()=>{}); }).catch(()=>{});
+        const loop=()=>{ if(!document.body.contains(cv)) return; const w=cv.clientWidth, hh=cv.clientHeight, d=window.devicePixelRatio||1;
+          if(w){ if(cv.width!==Math.round(w*d)){ cv.width=Math.round(w*d); cv.height=Math.round(hh*d); } const g=cv.getContext('2d'); g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,w,hh);
+            g.strokeStyle='#fff'; g.lineWidth=3; g.beginPath(); g.moveTo(w/2,0); g.lineTo(w/2,hh); g.stroke();
+            g.setLineDash([8,6]); g.lineWidth=1.5; g.strokeStyle='rgba(255,255,255,.6)'; for(const x of [0.4,0.6]){ g.beginPath(); g.moveTo(w*x,0); g.lineTo(w*x,hh); g.stroke(); } g.setLineDash([]);
+            drawLevel(g,w); }
+          requestAnimationFrame(loop); }; loop();
+        $('#setupOk').onclick=()=>{ enableMotion(); r.page='rest'; this.recRender(); }; }
       if(r.page==='rest'){ const sec=r.redo?60:r.first?120:60, end=Date.now()+sec*1000, said={};
-        say(r.redo?this.redoSay(r):r.first?'先去椅子坐好。放輕鬆，休息兩分鐘。時間到了，手機會自己開始錄。':'好，這段錄好了。休息一分鐘。'+(r.cond==='slow'?'下一段是慢呼吸，跟著聲音就好。高的聲音吸氣，低的聲音吐氣。':r.cond==='fast'?'下一段是快呼吸，會快一點。一樣跟著聲音，高的吸氣，低的吐氣。':'下一段，照平常那樣呼吸就好。'));
+        say(r.redo?this.redoSay(r):r.first?'去椅子坐好，右肩對著手機。放輕鬆，休息兩分鐘。時間到了，手機會自己開始錄。':'好，這段錄好了。休息一分鐘。'+(r.cond==='slow'?'下一段是慢呼吸，跟著聲音就好。高的聲音吸氣，低的聲音吐氣。':r.cond==='fast'?'下一段是快呼吸，會快一點。一樣跟著聲音，高的吸氣，低的吐氣。':'下一段，照平常那樣呼吸就好。'));
         this.restTimer=setInterval(()=>{ const left=Math.max(0,Math.ceil((end-Date.now())/1000)), t=$('#recTimer'); if(!t){ clearInterval(this.restTimer); return; }
           t.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
           const cue={60:'還有一分鐘。',30:'還有三十秒。',10:'再十秒就開始了。',3:'三',2:'二',1:'一'}[left];
