@@ -2606,11 +2606,17 @@ function selfHint(it){ const self=window.EXP&&EXP.rec&&EXP.rec.self, h=it.hint||
   if(it.label==='拍攝距離') return /太小/.test(h)?'你離手機太遠，椅子往手機靠近半步。':'你離手機太近，椅子往後挪半步。';
   if(it.label==='頭頂到髖部完整入鏡') return /頭部/.test(h)?'頭超出畫面了，手機往後放一點。':'屁股快超出畫面了，手機往後放一點，或把手機放低。';
   if(it.label==='左右置中') return '你沒有在畫面中間，椅子往左或往右挪一點，對準手機。';
+  if(/^手機水平/.test(it.label)) return /仰/.test(h)?'手機往後仰了，要完全直立，把手機上面往前扶正。':/俯/.test(h)?'手機往前傾了，要完全直立，把手機上面往後扶正。':'手機左右歪了，要擺正。';
   return h.replace(/腳架/g,'手機'); }
 function capChecks(P,fr,view,W,H){
   const items=[], add=(label,ok,hint,block=true)=>items.push({label,ok,hint,block});
   if(!P){ add('偵測到受測者',false,'畫面中找不到人：請坐到 X 標記上的椅子，頭頂到髖部都要入鏡'); return items; }
   const inside=p=>p.v>0.5 && p.y>0.02*H && p.y<0.98*H && p.x>0.01*W && p.x<0.99*W;
+  // 先檢查手機是不是完全直立，歪了的話後面的高度、距離判斷都會不準（2026-12-16 使用者）
+  if(orient.ok && !orient.flat && performance.now()-orient.t<2000){
+    const lvl=Math.abs(orient.pitch)<3 && Math.abs(orient.roll)<3;   // 手機要完全直立：仰角會讓上下量測線的透視不一樣（幾何原理；3° 為本專題規定，2026-12-16 使用者要求維持嚴格）
+    add(`手機水平（俯仰 ${fmt(orient.pitch,0)}°、左右 ${fmt(orient.roll,0)}°）`, lvl, Math.abs(orient.pitch)>=3? (orient.pitch>0?'手機往上仰：請調正':'手機往下俯：請調正') : '手機左右歪斜：請調正');
+  } else add('手機水平（無感測器，請目測）', null, '', false);
   // 坐姿：頭頂到髖部入鏡，髖部下方留一點邊
   const hipOk = view==='side' ? (inside(P.lh)||inside(P.rh)) : (inside(P.lh)&&inside(P.rh));
   const hipLow = Math.max(P.lh.y,P.rh.y) < 0.92*H;
@@ -2626,10 +2632,6 @@ function capChecks(P,fr,view,W,H){
   const dcm = cmPerPx? Math.round(Math.abs(chest.y-H/2)*cmPerPx) : null;
   // ±10% 畫面高：自己擺手機很難調更準，2026-12-16 由 ±6% 放寬（本專題規定）
   add('鏡頭對準下胸', Math.abs(off)<0.10, off<0 ? `鏡頭太低：腳架升高${dcm?'約 '+dcm+' cm':''}` : `鏡頭太高：腳架降低${dcm?'約 '+dcm+' cm':''}`);
-  if(orient.ok && !orient.flat && performance.now()-orient.t<2000){
-    const lvl=Math.abs(orient.pitch)<5 && Math.abs(orient.roll)<5;   // 自己擺手機時 3° 太難；放寬到 5°（本專題規定）
-    add(`手機水平（俯仰 ${fmt(orient.pitch,0)}°、左右 ${fmt(orient.roll,0)}°）`, lvl, Math.abs(orient.pitch)>=5? (orient.pitch>0?'手機往上仰：請調正':'手機往下俯：請調正') : '手機左右歪斜：請調正');
-  } else add('手機水平（無感測器，請目測）', null, '', false);
   add('手機直立拍攝', H>W, '建議手機直立，人會比較大、量測較準', false);
   if(isF(cap.camFps)) add(`鏡頭錄影頻率 ${fmt(cap.camFps,0)} fps`, cap.camFps>=24, '這個鏡頭每秒畫面太少，呼吸數據會不準：建議改用手機錄影', false);
   const sw=Math.abs(P.ls.x-P.rs.x)/L;
@@ -2744,6 +2746,7 @@ function capState(allOk, fr, now, items){
       $('#capBanner').textContent = first ? `調整：${selfHint(first)}` : '';
       if(!person){ if(!talking && now-ps.lastSay>12000) say1('我還沒看到你。請坐到椅子上，右肩對著手機，手機離你大約一點二公尺，差不多兩大步。'); }
       else if(!ps.seen){ ps.seen=true; say1('看到你了。請坐直，大腿和地面平行，雙手自然垂在身體兩側，不要放在大腿上。','intro'); }
+      else if(!orient.ok && !ps.tiltSaid && !talking && now-ps.lastSay>6000){ ps.tiltSaid=true; say1('這支手機量不到角度，請你自己確認手機完全直立，沒有往後仰或往前傾。'); }
       else if(first){
         // 最近 3 秒最常出現的問題才講（問題一直跳來跳去時，原本永遠等不到「穩定」，會很久都不講話）
         ps.hist.push({t:now,it:first}); while(ps.hist.length && now-ps.hist[0].t>3000) ps.hist.shift();
@@ -3121,6 +3124,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       if(r.page==='prep'){
         h=top+`<h2 class="rec-title">先把手機和椅子擺好</h2>${PREP_FIG}`+chk([
           ['手機<b>直放</b>在腳架上，對著你的<b>右側</b>，離椅子 <b>1.2 公尺</b>（大約兩大步）',''],
+          ['手機要<b>完全直立</b>，不可以往後仰或往前傾（靠在東西上最容易仰）',''],
           ['鏡頭高度對著<b>心窩到最下面肋骨</b>之間，之後相機會提示要升高或降低',''],
           ['坐<b>沒有椅背、扶手</b>的椅子，手<b>垂在兩側</b>，穿<b>貼身素色</b>上衣',''],
           ['手機音量按到<b>最大</b>，按下面「試聽節拍聲」，聽得到高音和低音',''],
@@ -3138,7 +3142,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       el.innerHTML=h;
       const boxes=[...el.querySelectorAll('.rec-list input[type=checkbox]')], nb=$('#recNext');
       if(nb && boxes.length){ const upd=()=>{ nb.disabled=!boxes.every(b=>b.checked); }; boxes.forEach(b=>b.onchange=upd); upd(); }
-      if(nb) nb.onclick=async()=>{ nb.disabled=true; nb.textContent='準備中…'; await this.selfUnlock(); r.page='rest'; this.recRender(); };
+      if(nb) nb.onclick=async()=>{ enableMotion(); /* iPhone 量手機角度要在按下按鈕當下取得允許，之後才能提醒手機有沒有仰 */ nb.disabled=true; nb.textContent='準備中…'; await this.selfUnlock(); r.page='rest'; this.recRender(); };
       const snd=$('#sndTest'); if(snd) snd.onclick=()=>{ metroTest(); $('#sndMsg').textContent='先高音（吸氣）、再低音（吐氣）。太小聲就按手機側邊的音量鍵調大，再按一次試聽；還是聽不到，檢查是不是開了靜音。'; };
       const why=$('#selfWhy'); if(why) why.onclick=()=>showInfo('為什麼這樣擺',`<ul><li>坐著量比站著準，站著身體會微微晃動（Romano et al., 2021）。</li><li>距離約 1.2 公尺：坐姿相機量呼吸的研究用這個距離（Massaroni et al., 2019）。</li><li>寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）。</li><li>手放在大腿上，前臂會擋住肚子，量不到（本專題預錄試測）。</li><li><b>下胸</b>是劍突到最下面肋骨邊緣之間的一段，這是實驗室把胸壁分成上胸、下胸、肚子三區的方法（Ferrigno et al., 1994；嶺榮娟，2011）。鏡頭對準這一段，胸口和肚子在畫面裡才不會變形；相機會再自動檢查高度（本專題規定）。</li></ul>`);
       const q=$('#selfQuit'); if(q) q.onclick=()=>this.selfQuit();
