@@ -2402,7 +2402,7 @@ function calibTick(now){
     speak('好，第二個記住了。最後一個：手指按在肚臍上。按住不要動，三秒。'); try{ navigator.vibrate&&navigator.vibrate(80); }catch(e){} return; }
   const c={fx:+st.fx.toFixed(4), fm:+st.fm.toFixed(4), fn:+med.toFixed(4), at:new Date().toISOString()};
   CALIBS[cap.session.subj]=c; CUR_CAL=calFracs(c); saveCalibs();
-  speak('好，記住了。手放下來，垂在旁邊，身體不要動。'); cap.cal=null; cap.state='align'; cap.okSince=null;
+  speak('好，記住了。手放下來，垂在旁邊，身體不要動。'); cap.cal=null; cap.state='align'; cap.okSince=null; if(cap.pos) cap.pos.lastSay=now;
 }
 function analyzePersonal(data){
   if(!data || !data.frames || !data.frames.some(f=>f.ok&&f.r2)) return null;
@@ -2545,7 +2545,7 @@ function capGo(step){
   cap.step=step; setStepper(step);
   if(step>=4){ capFinish(); return; }
   const view=CAP_VIEWS[step-1];
-  Object.assign(cap,{view, state:'align', okSince:null, frames:[], snap:null, recStart:0, cues:{}});
+  Object.assign(cap,{view, state:'align', okSince:null, frames:[], snap:null, recStart:0, cues:{}, pos:null, cdBad:null});
   $('#capInstr').innerHTML=`<b>${escapeHtml(cap.session.subj||'')}・${condOf(cap.cond).name}　${cap.views.indexOf(view)+1}/${cap.views.length}　${CAP_INFO[view].title}：</b>${CAP_INFO[view].instr}`;
   $('#capProg').style.width='0%'; $('#capTime').textContent='尚未錄影'; $('#capCount').textContent='';
   $('#capRedo').hidden=true; $('#capNext').hidden=true; $('#capSkip').hidden=false; $('#capRecBtn').hidden=false;
@@ -2553,6 +2553,14 @@ function capGo(step){
   else speak(CAP_INFO[view].say);
 }
 
+// 一個人自己測的時候，提示改成自己做得到的動作（移椅子、手機），不說「腳架」（2026-12-16 使用者：第一次用不知道要放多遠）
+function selfHint(it){ const self=window.EXP&&EXP.rec&&EXP.rec.self, h=it.hint||it.label;
+  if(!self) return h;
+  if(it.label==='偵測到受測者') return '請坐到椅子上，右肩對著手機，頭到屁股都要在畫面裡。';
+  if(it.label==='拍攝距離') return /太小/.test(h)?'你離手機太遠，椅子往手機靠近半步。':'你離手機太近，椅子往後挪半步。';
+  if(it.label==='頭頂到髖部完整入鏡') return /頭部/.test(h)?'頭超出畫面了，手機往後放一點。':'屁股快超出畫面了，手機往後放一點，或把手機放低。';
+  if(it.label==='左右置中') return '你沒有在畫面中間，椅子往左或往右挪一點，對準手機。';
+  return h.replace(/腳架/g,'手機'); }
 function capChecks(P,fr,view,W,H){
   const items=[], add=(label,ok,hint,block=true)=>items.push({label,ok,hint,block});
   if(!P){ add('偵測到受測者',false,'畫面中找不到人：請坐到 X 標記上的椅子，頭頂到髖部都要入鏡'); return items; }
@@ -2671,20 +2679,31 @@ function capState(allOk, fr, now, items){
   box.classList.toggle('ok', allOk && cap.state!=='recording'); box.classList.toggle('rec', cap.state==='recording');
   const auto=$('#capAuto') ? $('#capAuto').checked : true;
   if(cap.state==='align'){
+    // 2026-12-16 使用者測試：提示一直換、一直講，還沒講完就倒數。改成分步驟：先找人 → 講一次怎麼坐 → 同一個問題持續 2.5 秒才提示、提示之間至少隔 7 秒、不打斷正在講的話 → 全部符合 3 秒、而且語音講完，才往下（本專題規定）
     $('#capRecBtn').disabled=!allOk;
-    if(allOk){
-      if(cap.okSince===null){ cap.okSince=now; if(auto) speak(cap.lead&&!calibNeeded()?'位置可以了，不要動。開始後先憋氣，我會從五數到一。':'位置可以了，先不要動。'); }
+    const talking=!!(window.speechSynthesis&&speechSynthesis.speaking), ps=cap.pos=cap.pos||{seen:false,lastSay:-1e9,cand:null,candSince:0,said:{}};
+    const person=!!(fr&&cap.sm), say1=(t,k)=>{ if(!auto) return; speak(t); ps.lastSay=now; if(k){ ps.said[k]=now; } };
+    if(allOk){ ps.badSince=null;
+      if(cap.okSince===null){ cap.okSince=now; ps.okSaid=false; }
+      if(!ps.okSaid && !talking && now-cap.okSince>800){ ps.okSaid=true; say1(cap.lead&&!calibNeeded()?'位置可以了，不要動。開始後先憋氣，我會從五數到一。':'位置可以了，先不要動。'); }
       const left=3-(now-cap.okSince)/1000;
-      if(auto){ $('#capBanner').textContent=`條件符合，${Math.max(0,left).toFixed(1)} 秒後開始倒數…`; if(left<=0){ if(calibNeeded()){ cap.state='calib'; cap.cal={step:1,t0:now,buf:[],msg:'找位置 1／3：手指按住胸口中間最下面的骨頭，停 3 秒'}; speak('錄之前，要找三個位置。第一個：用靠近鏡頭那隻手，摸著胸口中間的骨頭往下滑，摸到最下面那一小塊，按著不要動，三秒。'); } else capBeginCountdown(); } }
+      if(auto){ $('#capBanner').textContent= left>0?`條件符合，${left.toFixed(1)} 秒後開始…`:'條件符合，等語音講完就開始';
+        if(left<=0 && ps.okSaid && !talking){ ps.cand=null; if(calibNeeded()){ cap.state='calib'; cap.cal={step:1,t0:now,buf:[],msg:'找位置 1／3：手指按住胸口中間最下面的骨頭，停 3 秒'}; speak('錄之前，要找三個位置。第一個：用靠近鏡頭那隻手，摸著胸口中間的骨頭往下滑，摸到最下面那一小塊，按著不要動，三秒。'); } else capBeginCountdown(); } }
       else $('#capBanner').textContent='條件符合，可以開始錄影';
     } else {
-      cap.okSince=null;
+      ps.badSince=ps.badSince??now; if(now-ps.badSince>700) cap.okSince=null;   // 只閃一下不重算
       const first=items.find(i=>i.block && !i.ok);
-      $('#capBanner').textContent = first ? `調整：${first.hint||first.label}` : '';
-      if(first && (!cap.lastHint || now-cap.lastHint.t>15000 || cap.lastHint.k!==first.label) && auto){ speak(first.hint||first.label); cap.lastHint={t:now,k:first.label}; }
+      $('#capBanner').textContent = first ? `調整：${selfHint(first)}` : '';
+      if(!person){ if(!talking && now-ps.lastSay>12000) say1('我還沒看到你。請坐到椅子上，右肩對著手機，手機大約在兩大步遠。'); }
+      else if(!ps.seen){ ps.seen=true; say1('看到你了。請坐直，右肩對著手機，雙手自然垂在身體兩側，不要放在大腿上。','intro'); }
+      else if(first){
+        if(ps.cand!==first.label){ ps.cand=first.label; ps.candSince=now; }
+        const stable=now-ps.candSince>2500, gap=now-ps.lastSay>7000, again=!ps.said[first.label] || now-ps.said[first.label]>15000;
+        if(stable && gap && again && !talking) say1(selfHint(first), first.label);
+      }
     }
   } else if(cap.state==='countdown'){
-    if(!allOk){ cap.state='align'; cap.okSince=null; $('#capCount').textContent=''; speak('有點跑掉了，坐回原來的位置。'); }
+    if(!allOk){ cap.cdBad=cap.cdBad??now; if(now-cap.cdBad>1000){ cap.state='align'; cap.okSince=null; cap.cdBad=null; $('#capCount').textContent=''; speak('有點跑掉了，坐回原來的位置。'); if(cap.pos) cap.pos.lastSay=now; } } else cap.cdBad=null;
   } else if(cap.state==='recording'){
     const t=(now-cap.recStart)/1000, L=cap.lead||0, tt=t-L;   // tt：扣掉對時段後的分析時間
     cap.frames.push(fr && fr.ok ? Object.assign({},fr,{t}) : {t, ok:false});
@@ -3316,7 +3335,8 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       if(!up.cap) jobs.push({r,k:'cap',get:async()=>{ const d=await IDB.get('blobs',r.id+'_cap'); return d&&new File([JSON.stringify(d)],`呼吸_${stamp}_${CSHORT[c]}_曲線資料.json`,{type:'application/json'}); }}); }
     const miss=SELF_CONDS.filter(c=>{ const r=REC[recId(sid,c)]; return r&&r.phone&&!r.phone.hasVideo; });
     const ok='<span class="msg-ok">已上傳到專題小組的雲端資料夾。</span>'+(miss.length?`<span class="msg-bad">${miss.map(c=>CSHORT[c]).join('、')}沒有影片可以上傳${(REC[recId(sid,miss[0])].phone.videoErr)?'：'+escapeHtml(REC[recId(sid,miss[0])].phone.videoErr):''}。</span>`:'');
-    if(!jobs.length){ show(ok); return; }
+    const needTrail=SELF_CONDS.some(c=>{ const r=REC[recId(sid,c)]; return r&&r.phone&&r.phone.hasVideo&&!(r.phone.up&&r.phone.up.trail); });
+    if(!jobs.length && !needTrail){ show(ok); return; }
     this.uploading=true;
     try{ let tot=0, sent=0; for(const j of jobs){ j.f=await j.get(); if(j.f) tot+=j.f.size; }
       for(const j of jobs){ if(!j.f) continue;
@@ -3327,7 +3347,15 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       let sheetMsg='';
       try{ const L=this.csvRows(sid); await upPost({op:'rows', folder:sid, header:L[0], rows:L.slice(1)}); }
       catch(e){ sheetMsg=`<span class="msg-bad">總表沒有寫入：${escapeHtml(e&&e.message||String(e))}。</span>`; }
-      show(ok+sheetMsg);
+      // 呼吸軌跡影片：在手機上重播一次、畫上量測線和殘影，做好就上傳（2026-12-16 使用者：軌跡影片也要放進雲端）
+      let trailMsg='';
+      for(const c of SELF_CONDS){ const r=REC[recId(sid,c)]; if(!r||!r.phone||!r.phone.hasVideo||(r.phone.up&&r.phone.up.trail)) continue;
+        try{ const out=await trailVideo(r.id, CSHORT[c], q=>show(`製作${CSHORT[c]}的呼吸軌跡影片 ${Math.round(q*100)}%，請不要切換畫面或關掉螢幕`));
+          const f=new File([out],`呼吸_${stamp}_${CSHORT[c]}_呼吸軌跡.${/mp4/.test(out.type)?'mp4':'webm'}`,{type:out.type||'video/mp4'});
+          await uploadFile(sid,f,q=>show(`上傳${CSHORT[c]}的呼吸軌跡影片 ${Math.round(q*100)}%`));
+          r.phone.up=Object.assign({},r.phone.up,{trail:new Date().toISOString()}); await putRec(r); }
+        catch(e){ trailMsg=`<span class="msg-bad">${CSHORT[c]}的呼吸軌跡影片沒有做成：${escapeHtml(e&&e.message||String(e))}。</span>`; } }
+      show(ok+sheetMsg+trailMsg);
     }catch(e){ show(`<span class="msg-bad">上傳沒有完成：${escapeHtml(e&&e.message||String(e))}。</span><button class="linkbtn" id="upRetry" type="button">再試一次</button>`);
       const b=$('#upRetry'); if(b) b.onclick=()=>this.autoUpload(sid); }
     this.uploading=false;
