@@ -591,7 +591,7 @@ body.fit .pop-in h3{font-size:var(--t3)}
     <svg class="home-wave paper" viewBox="0 0 320 110" preserveAspectRatio="none" aria-hidden="true"><path d="M8 62 C40 14,72 14,104 62 S168 110,200 62 S264 14,312 50" fill="none" stroke="var(--chest-c)" stroke-width="6" stroke-linecap="round"/><path d="M8 80 C40 46,72 46,104 80 S168 112,200 80 S264 46,312 70" fill="none" stroke="var(--belly-c)" stroke-width="6" stroke-linecap="round"/></svg>
     <button class="btn primary big home-go" id="selfStart">開始檢測（約 6 分鐘）</button>
     <div id="selfList" class="ruled-wrap"></div>
-    <p class="disclaimer"><svg class="ico"><use href="#i-info"/></svg><span>結果和影片只存在這支手機裡，不會上傳；看結果時可以下載。這是胸廓動作的描述，<b>不是診斷工具</b>。</span></p>
+    <p class="disclaimer"><svg class="ico"><use href="#i-info"/></svg><span id="homeDisc">結果和影片只存在這支手機裡，不會上傳；看結果時可以下載。這是胸廓動作的描述，<b>不是診斷工具</b>。</span></p>
   </section>
 
   <section id="research" data-modes="research">
@@ -1708,6 +1708,26 @@ function saveFiles(files){
   try{ if(IS_MOBILE && navigator.canShare && navigator.canShare({files})) return navigator.share({files}).then(()=>'shared',e=>{ if(e&&e.name==='AbortError') return 'cancel'; throw e; }); }catch(e){}
   files.forEach((f,i)=>setTimeout(()=>downloadRaw(f.name,f),i*400)); return Promise.resolve('downloaded');
 }
+// 自動上傳到專題小組的 Google 雲端硬碟。組長部署 Apps Script 後，把網址和金鑰填進來；url 空白＝不上傳，也不會問
+const UPLOAD={url:'', key:'PXxqUoCyoHboOU9RRYKQf4XS'};
+let CONSENT={};
+async function saveConsent(){ try{ await IDB.put('blobs','consents',JSON.parse(JSON.stringify(CONSENT))); }catch(e){} }
+function blobB64(b){ return new Promise((ok,no)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]||''); r.onerror=()=>no(r.error); r.readAsDataURL(b); }); }
+async function upPost(o,tries=3){ let last;
+  for(let i=0;i<tries;i++){ try{ const r=await fetch(UPLOAD.url,{method:'POST',body:JSON.stringify(Object.assign({key:UPLOAD.key},o))}); const j=await r.json(); if(!j.ok) throw new Error(j.error||'上傳失敗'); return j; }
+    catch(e){ last=e; if(i<tries-1) await new Promise(r=>setTimeout(r,1500*(i+1))); } }
+  throw last; }
+const UP_CHUNK=256*1024*24;   // 每次送 6 MB；Google 雲端硬碟規定分段要是 256 KB 的倍數
+async function uploadFile(folder,file,onProg){
+  const {session}=await upPost({op:'start',folder,name:file.name,mime:file.type||'application/octet-stream',size:file.size});
+  let s=0, bad=0;
+  while(s<file.size){ let j;
+    try{ j=await upPost({op:'chunk',session,start:s,total:file.size,data:await blobB64(file.slice(s,Math.min(file.size,s+UP_CHUNK)))},1); }
+    catch(e){ if(++bad>5) throw e; await new Promise(r=>setTimeout(r,2000)); j=await upPost({op:'status',session,total:file.size}); }   // 斷線：問雲端收到哪裡，從那裡接著傳
+    if(j.done){ onProg&&onProg(1); return j.id; }
+    s=j.next; onProg&&onProg(s/file.size); }
+  const j=await upPost({op:'status',session,total:file.size}); if(!j.done) throw new Error('沒有傳完'); return j.id;
+}
 // 呼吸軌跡影片：重播錄好的影片，畫上三條量測線、線頭最近 4 秒的軌跡（放大），下方畫胸口和肚子的起伏
 function lineSeries(data,k){
   const F=data.frames, fps=data.fps||CAP_FPS, P=f=>f&&f.ok&&((f.r2&&f.r2[k])||(f.r&&f.r[k]));
@@ -2756,7 +2776,7 @@ const CSHORT={natural:'自然呼吸', slow:'慢呼吸', fast:'快呼吸', parado
 const REC={}; const SUBJ_INFO={};
 const recId=(sj,c)=>sj+'_'+c;
 const nz=x=>isF(x)?+(+x).toFixed(4):null;
-async function loadRecs(){ try{ (await IDB.all('records')).forEach(r=>{ if(r&&r.id) REC[r.id]=r; }); const si=await IDB.get('blobs','subjinfo'); if(si) Object.assign(SUBJ_INFO,si); const cb=await IDB.get('blobs','calibs'); if(cb) Object.assign(CALIBS,cb); }catch(e){ console.warn('IndexedDB',e); } }
+async function loadRecs(){ try{ CONSENT=(await IDB.get('blobs','consents'))||{}; }catch(e){} try{ (await IDB.all('records')).forEach(r=>{ if(r&&r.id) REC[r.id]=r; }); const si=await IDB.get('blobs','subjinfo'); if(si) Object.assign(SUBJ_INFO,si); const cb=await IDB.get('blobs','calibs'); if(cb) Object.assign(CALIBS,cb); }catch(e){ console.warn('IndexedDB',e); } }
 async function saveInfo(){ await IDB.put('blobs','subjinfo',JSON.parse(JSON.stringify(SUBJ_INFO))); }
 const INFO_RULES=[['age','年齡','歲',15,80,1],['height','身高','公分',140,210,0.1],['weight','體重','公斤',35,150,0.1]];
 const bmi=i=>i&&isF(i.height)&&isF(i.weight)? i.weight/((i.height/100)**2) : NaN;
@@ -2820,6 +2840,16 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     let h=this.recHead(r.page);
     if(r.self){
       const top=`<div class="self-top">${this.recHead(r.page)}</div>`;
+      if(r.page==='consent'){
+        h=top+`<h2 class="rec-title">要把資料上傳給專題小組嗎？</h2>
+          <p class="rec-lead">影片會拍到你的臉和身體。同意的話，三段影片和分析數字會在結束後上傳到專題小組的 Google 雲端硬碟資料夾，只給組員做這次專題的分析。</p>
+          <p class="rec-lead">不同意也能照常檢測，資料只留在這支手機。之後想刪掉雲端的資料，請告訴組員。</p>
+          <div class="rec-act"><button class="btn primary big" id="upYes">同意上傳</button><button class="btn big" id="upNo" style="margin-top:8px;width:100%">不上傳，只存在這支手機</button></div>`;
+        el.innerHTML=h;
+        const pick=v=>{ CONSENT[r.subj]=v; saveConsent(); r.page='prep'; this.recRender(); };
+        $('#upYes').onclick=()=>pick(true); $('#upNo').onclick=()=>pick(false);
+        return;
+      }
       if(r.page==='prep'){
         h=top+`<h2 class="rec-title">先把手機和椅子擺好</h2>${PREP_FIG}`+chk([
           ['手機直放在腳架上，鏡頭對著你的<b>側面</b>，離椅子約<b>兩大步</b>（1.2 公尺）',''],
@@ -3030,7 +3060,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
   selfQuit(){ clearInterval(this.restTimer); if(cap.running) capStop(true); try{ speechSynthesis.cancel(); }catch(e){} this.rec=null; releaseLandmarker(); metroStop(); metroOff(); camRelease(); this.releaseAwake(); location.hash=''; setMode(''); },
   startSelf(){ const d=new Date(), z=n=>String(n).padStart(2,'0');
     const sid=`self-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}${z(d.getHours())}${z(d.getMinutes())}`;
-    this.preset={subj:sid, cond:'natural', self:true, first:true, page:'prep'}; if(location.hash==='#cap') this.applyPreset(); else location.hash='cap'; },
+    this.preset={subj:sid, cond:'natural', self:true, first:true, page:UPLOAD.url?'consent':'prep'}; if(location.hash==='#cap') this.applyPreset(); else location.hash='cap'; },
   async saveSelf(R){
     const r0=this.rec, sj=r0.subj, c=r0.cond, v=cap.rec.side, a=R.side, box=$('#capDone');
     const b=a&&a.br&&!a.br.error?a.br:null, num=x=>isF(x)?+x.toFixed(4):null, okPct=v?v.okPct:0;
@@ -3063,7 +3093,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       body.querySelectorAll('[data-raw]').forEach(b=>{ b.disabled=!raw[b.dataset.raw]; if(!raw[b.dataset.raw]) b.textContent='找不到影片'; });
       all.disabled=false; all.textContent='送出全部（原始影片＋數據）'; });
     all.onclick=()=>{ const files=conds.map(c=>raw[c]).filter(Boolean).concat(Object.values(made));
-      files.push(new File([this.csvText()],`呼吸_${stamp}_數據.csv`,{type:'text/csv'}));
+      files.push(new File([this.csvText(sid)],`呼吸_${stamp}_數據.csv`,{type:'text/csv'}));
       saveFiles(files).then(done,fail); };
     body.querySelectorAll('[data-raw]').forEach(b=>b.onclick=()=>{ const f=raw[b.dataset.raw]; if(f) saveFiles([f]).then(done,fail); });
     body.querySelectorAll('[data-tv]').forEach(b=>b.onclick=async()=>{ const c=b.dataset.tv;
@@ -3075,10 +3105,30 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       catch(e){ msg.innerHTML='<span class="msg-bad">做不出分析影片：'+escapeHtml(e.message||String(e))+'。可以先存原始影片。</span>'; }
       b.disabled=false; others.forEach(x=>x.disabled=false); });
   },
+  async autoUpload(sid){
+    if(!UPLOAD.url || CONSENT[sid]!==true || this.uploading) return;
+    const show=h=>{ const m=$('#upMsg'); if(m && this.selfView===sid) m.innerHTML=h; }, stamp=sid.slice(5), jobs=[];
+    for(const c of SELF_CONDS){ const r=REC[recId(sid,c)]; if(!r||!r.phone) continue; const up=r.phone.up||{};
+      if(r.phone.hasVideo && !up.video) jobs.push({r,k:'video',get:async()=>{ const b=await IDB.get('blobs',r.id+'_video'); return b&&new File([b],`呼吸_${stamp}_${CSHORT[c]}_原始.${/mp4/.test(b.type)?'mp4':'webm'}`,{type:b.type||'video/mp4'}); }});
+      if(!up.cap) jobs.push({r,k:'cap',get:async()=>{ const d=await IDB.get('blobs',r.id+'_cap'); return d&&new File([JSON.stringify(d)],`呼吸_${stamp}_${CSHORT[c]}_曲線資料.json`,{type:'application/json'}); }}); }
+    const ok='<span class="msg-ok">已上傳到專題小組的雲端資料夾。</span>';
+    if(!jobs.length){ show(ok); return; }
+    this.uploading=true;
+    try{ let tot=0, sent=0; for(const j of jobs){ j.f=await j.get(); if(j.f) tot+=j.f.size; }
+      for(const j of jobs){ if(!j.f) continue;
+        await uploadFile(sid,j.f,q=>show(`上傳到小組雲端 ${Math.round((sent+q*j.f.size)/tot*100)}%，先不要關掉這個網頁`)); sent+=j.f.size;
+        j.r.phone.up=Object.assign({},j.r.phone.up,{[j.k]:new Date().toISOString()}); await putRec(j.r); }
+      await uploadFile(sid,new File([this.csvText(sid)],`呼吸_${stamp}_數據.csv`,{type:'text/csv'}));
+      show(ok);
+    }catch(e){ show(`<span class="msg-bad">上傳沒有完成：${escapeHtml(e&&e.message||String(e))}。</span><button class="linkbtn" id="upRetry" type="button">再試一次</button>`);
+      const b=$('#upRetry'); if(b) b.onclick=()=>this.autoUpload(sid); }
+    this.uploading=false;
+  },
   selfSessions(){ const m={}; for(const r of Object.values(REC)) if(/^self-/.test(r.subj||'') && r.phone) (m[r.subj]=m[r.subj]||{})[r.cond]=r; return Object.entries(m).sort((x,y)=>y[0].localeCompare(x[0])); },
   selfDate(sid){ const t=sid.slice(5); return `${+t.slice(4,6)} 月 ${+t.slice(6,8)} 日 ${t.slice(8,10)}:${t.slice(10,12)}`; },
   renderSelfHome(){
     const el=$('#selfList'); if(!el) return;
+    { const d=$('#homeDisc'); if(d&&UPLOAD.url) d.innerHTML='結果和影片存在這支手機裡；開始前會問你要不要上傳給專題小組。這是胸廓動作的描述，<b>不是診斷工具</b>。'; }
     const st=$('#selfStart'); if(st) st.onclick=()=>this.startSelf();
     const L=this.selfSessions().filter(([,c])=>c.natural).slice(0,5);
     el.innerHTML= L.length ? `<h3>之前的結果</h3><div class="ruled">`+L.map(([sid,c])=>{ const p=c.natural.phone; return `<button class="self-item" data-sid="${escapeHtml(sid)}"><span>${escapeHtml(this.selfDate(sid))}</span><b>${fmt(p.rr,0)} 次／分，胸口 ${fmt(p.rcPct,0)}%</b></button>`; }).join('')+'</div>' : '';
@@ -3092,6 +3142,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     const sync=!isF(ph)?'—':ph>90?'方向相反':ph>40?'不太同步':'幾乎同步';
     el.innerHTML=`<div class="self-top"><h2>你的呼吸</h2><span><button class="linkbtn" id="selfDl" type="button">存影片和資料</button>　<button class="linkbtn" id="selfWhy2" type="button">數字怎麼看</button></span></div>
       <p class="small" style="margin:0">${escapeHtml(this.selfDate(sid))}，自然呼吸那一段${p.p2?'，依你指出的下胸位置分區':''}</p>
+      ${UPLOAD.url&&CONSENT[sid]===true?'<p class="small" id="upMsg" style="margin:0">準備上傳…</p>':''}
       <div class="ans3 ruled">
         <div class="ans"><div class="q">一分鐘呼吸幾次</div><div class="a">${fmt(p.rr,0)} 次</div></div>
         <div class="ans"><div class="q">起伏在胸口還是肚子</div><div class="a">胸口 ${ch??'—'}%，肚子 ${ch===null?'—':100-ch}%</div>
@@ -3105,6 +3156,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     $('#selfAgain').onclick=()=>this.startSelf();
     $('#selfHome').onclick=()=>{ location.hash=''; };
     $('#selfDl').onclick=()=>this.selfDownloads(sid);
+    this.autoUpload(sid);
     $('#selfWhy2').onclick=()=>{ showInfo('數字怎麼看',`<ul>
       <li><b>呼吸次數</b>：研究中健康運動族群坐著休息約 15.4 ± 3.5 次／分（Smyth et al., 2022）。只是參考，不判斷快慢。</li>
       <li><b>胸口和肚子的比例</b>：量的是側面輪廓的起伏，不是吸進多少空氣；還沒驗證，只描述、不判斷好壞。</li><li><b>分區</b>：下胸是劍突到最下面肋骨邊緣之間（Ferrigno et al., 1994）。有「指一指」時，量測線放在你指出的位置；手指定位的準確度還沒驗證。</li>
@@ -3308,8 +3360,8 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     $('#rpCsv').onclick=()=>download('胸廓實驗資料.csv',this.csvText(),'text/csv');
     this.bindBackup2();
   },
-  csvText(){ { const L=[['受測者','年齡','身高','體重','條件','手機呼吸頻率','手機相位角','手機相位角_交互相關','有效畫面_%','胸廓位移占比_%','IMU呼吸頻率','IMU相位角','人工計數1','人工計數2','人工呼吸頻率','操作者','錄影時間','來源','分析秒數','劍突_%','肋骨邊緣_%','個人分區_胸廓位移占比_%','個人分區_相位角']];
-      Object.values(REC).filter(r=>r.phone||r.count).sort((a,b)=>a.id.localeCompare(b.id)).forEach(r=>{ const p=r.phone||{}, b=r.belt||{}, c=r.count||{}; const si=SUBJ_INFO[r.subj]||{}; L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],p.rr??'',p.phase??'',p.phaseX??'',p.okPct??'',p.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?(p.hasVideo?'網站錄影（有影片）':'網站錄影'):''),p.winSec??'',p.calib?+(p.calib.fx*100).toFixed(1):'',p.calib?+(p.calib.fm*100).toFixed(1):'',p.p2?p.p2.rcPct??'':'',p.p2?p.p2.phase??'':'']); });
+  csvText(sid){ { const L=[['受測者','年齡','身高','體重','條件','手機呼吸頻率','手機相位角','手機相位角_交互相關','有效畫面_%','胸廓位移占比_%','IMU呼吸頻率','IMU相位角','人工計數1','人工計數2','人工呼吸頻率','操作者','錄影時間','來源','分析秒數','劍突_%','肋骨邊緣_%','個人分區_胸廓位移占比_%','個人分區_相位角']];
+      Object.values(REC).filter(r=>(r.phone||r.count)&&(!sid||r.subj===sid)).sort((a,b)=>a.id.localeCompare(b.id)).forEach(r=>{ const p=r.phone||{}, b=r.belt||{}, c=r.count||{}; const si=SUBJ_INFO[r.subj]||{}; L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],p.rr??'',p.phase??'',p.phaseX??'',p.okPct??'',p.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?(p.hasVideo?'網站錄影（有影片）':'網站錄影'):''),p.winSec??'',p.calib?+(p.calib.fx*100).toFixed(1):'',p.calib?+(p.calib.fm*100).toFixed(1):'',p.p2?p.p2.rcPct??'':'',p.p2?p.p2.phase??'':'']); });
       if(!USE_IMU) L.forEach((row,i)=>{ L[i]=row.filter((_,j)=>j!==10&&j!==11); });
       return '﻿'+L.map(x=>x.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'); }
   },
@@ -3397,7 +3449,7 @@ function openPhonePreview(){
   sz.onchange=apply; apply();
 }
 
-window.__thorax = {metro, lmReady:()=>!!landmarker, camState:()=>({keep:!!camKeep, live:camLive(camKeep), id:camKeep&&camKeep.id}), EXP, REC, IDB, saveCapture, beltParse, CONDS, condBpm, buildResultCode, showResultCode, metroStart, metroStop, kmPhase, analyzeBreathing, bandpass, live, liveFrame, updateLivePanel, renderLiveSummary, cap, capChecks, resampleCap, capFinish, analyzeView, render};
+window.__thorax = {UPLOAD, CONSENT:()=>CONSENT, metro, lmReady:()=>!!landmarker, camState:()=>({keep:!!camKeep, live:camLive(camKeep), id:camKeep&&camKeep.id}), EXP, REC, IDB, saveCapture, beltParse, CONDS, condBpm, buildResultCode, showResultCode, metroStart, metroStop, kmPhase, analyzeBreathing, bandpass, live, liveFrame, updateLivePanel, renderLiveSummary, cap, capChecks, resampleCap, capFinish, analyzeView, render};
 </script>
 </body>
 </html>
