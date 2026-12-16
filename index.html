@@ -2964,7 +2964,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       if(r.page==='consent'){
         h=top+`<h2 class="rec-title">要把資料上傳留做紀錄嗎？</h2>
           <p class="rec-lead">每次的結果都會存在這支手機，下次打開首頁就能看之前的結果、和這次比較。</p>
-          <p class="rec-lead">同意上傳的話，三段影片和數字也會存一份到專題小組的 Google 雲端硬碟，留做紀錄，只給組員做這次專題的分析。影片會拍到你的臉和身體。不上傳也能照常檢測；之後想刪掉雲端的資料，請告訴組員。</p>
+          <p class="rec-lead">同意上傳的話，三段影片和數字也會存一份到專題小組的 Google 雲端硬碟，留做紀錄，用於數據分析查看。<b>影片會拍到你的臉和身體。</b>不上傳也能照常檢測；之後想刪掉雲端的資料，請告訴組員。</p>
           <div class="rec-act"><button class="btn primary big" id="upYes">同意上傳</button><button class="btn big" id="upNo" style="margin-top:8px;width:100%">不上傳，只存在這支手機</button></div>`;
         el.innerHTML=h;
         const pick=v=>{ CONSENT[r.subj]=v; saveConsent(); r.page='info'; this.recRender(); };
