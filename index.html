@@ -2605,7 +2605,7 @@ function selfHint(it){ const self=window.EXP&&EXP.rec&&EXP.rec.self, h=it.hint||
   if(it.label==='偵測到受測者') return '請坐到椅子上，右肩對著手機，頭到屁股都要在畫面裡。';
   if(it.label==='拍攝距離') return /太小/.test(h)?'你離手機太遠，椅子往手機靠近半步。':'你離手機太近，椅子往後挪半步。';
   if(it.label==='頭頂到髖部完整入鏡') return /頭部/.test(h)?'頭超出畫面了，手機往後放一點。':'屁股快超出畫面了，手機往後放一點，或把手機放低。';
-  if(it.label==='左右置中') return '你沒有在畫面中間，椅子往左或往右挪一點，對準手機。';
+  if(it.label==='左右置中') return '你沒有在畫面正中間，椅子往左或往右挪一點，讓身體中間對準畫面中間那條直線。';
   if(/^手機水平/.test(it.label)) return /仰/.test(h)?'手機往後仰了，要完全直立，把手機上面往前扶正。':/俯/.test(h)?'手機往前傾了，要完全直立，把手機上面往後扶正。':'手機左右歪了，要擺正。';
   return h.replace(/腳架/g,'手機'); }
 function capChecks(P,fr,view,W,H){
@@ -2625,7 +2625,8 @@ function capChecks(P,fr,view,W,H){
   const S=mid(P.ls,P.rs), Hm=mid(P.lh,P.rh), L=dist(S,Hm), ratio=L/H;
   // 軀幹長占畫面高度 0.25–0.55（坐姿取景的自訂範圍：太小像素不夠，太大邊緣容易出框）。2026-12-16 放寬下限：手機直放在建議的 1.2 公尺時約落在 0.3 上下，原本一直被判「太遠」（本專題規定）
   add('拍攝距離', ratio>=0.25&&ratio<=0.55, ratio<0.25?'人太小：腳架往前移近一些':'人太大：腳架往後移一些');
-  add('左右置中', Hm.x>0.35*W&&Hm.x<0.65*W, '受測者不在畫面中央：請把椅子放回 X 標記，或轉動腳架對準');
+  // 身體中間（肩到髖的中點）要在畫面正中間 ±10% 內：偏到旁邊，鏡頭就是斜著看身體，前後深度會量歪（幾何原理；±10% 為本專題規定，2026-12-16 使用者要求，原本 ±15% 看髖部）
+  { const cx=lerp(S,Hm,0.5).x; add('左右置中', cx>0.40*W&&cx<0.60*W, '受測者不在畫面中央：請把椅子放回 X 標記，或轉動腳架對準'); }
   // 鏡頭高度：手機水平時畫面中心列＝鏡頭高度，應落在肩與髖的中間（約下胸）
   const chest=lerp(S,Hm,0.5), off=(chest.y-H/2)/H;
   const sj=getSubject(), cmPerPx = sj.torsoCm? sj.torsoCm/L : sj.height? sj.height*0.30/L : null;
@@ -2697,6 +2698,20 @@ function renderCapChecks(items){
     return `<li class="${cls}"><span class="ic">${ic}</span>${i.label}${!i.ok&&i.ok!==null&&i.hint?`<span class="hint">${i.hint}</span>`:''}</li>`;
   }).join('');
 }
+// 水平儀：泡泡在中間圓圈內＝手機完全直立（前後、左右都在 3° 內）（2026-12-16 使用者要求）
+function drawLevel(ctx,w){
+  const R=Math.max(34,Math.round(w*0.11)), cx=w-R-12, cy=R+12, ok=orient.ok&&!orient.flat&&performance.now()-orient.t<2000;
+  ctx.save(); ctx.setLineDash([]); ctx.fillStyle='rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(cx,cy,R,0,7); ctx.fill();
+  ctx.font='bold '+Math.round(R*0.32)+'px system-ui,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  if(!ok){ ctx.fillStyle='#fff'; ctx.fillText('量不到',cx,cy-R*0.22); ctx.fillText('角度',cx,cy+R*0.22); ctx.restore(); return; }
+  ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(cx-R,cy); ctx.lineTo(cx+R,cy); ctx.moveTo(cx,cy-R); ctx.lineTo(cx,cy+R); ctx.stroke();
+  const tol=R*3/10; ctx.beginPath(); ctx.arc(cx,cy,tol,0,7); ctx.stroke();
+  ctx.font='bold '+Math.round(R*0.32)+'px system-ui,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  if(!ok){ ctx.fillStyle='#fff'; ctx.fillText('量不到',cx,cy-R*0.25); ctx.fillText('角度',cx,cy+R*0.25); ctx.restore(); return; }
+  const cl=v=>Math.max(-10,Math.min(10,v)), bx=cx+cl(orient.roll)/10*(R-8), by=cy+cl(orient.pitch)/10*(R-8), good=Math.abs(orient.pitch)<3&&Math.abs(orient.roll)<3;
+  ctx.fillStyle=good?'#40c057':'#ffd43b'; ctx.beginPath(); ctx.arc(bx,by,Math.max(7,R*0.22),0,7); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.fillText(good?'直立':'扶正',cx,cy+R+Math.round(R*0.3)); ctx.restore();
+}
 function drawCapOverlay(fr,P,allOk){
   const cv=$('#capOv'), w=cv.clientWidth, h=cv.clientHeight; if(!w) return;
   const dpr=window.devicePixelRatio||1;
@@ -2709,11 +2724,13 @@ function drawCapOverlay(fr,P,allOk){
   ctx.strokeStyle=col; ctx.lineWidth=2; ctx.setLineDash([8,6]);
   ctx.beginPath(); ctx.moveTo(0,cap.H*s/2); ctx.lineTo(cap.W*s,cap.H*s/2); ctx.stroke();
   ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=1;
-  for(const x of [0.35,0.65]){ ctx.beginPath(); ctx.moveTo(cap.W*s*x,0); ctx.lineTo(cap.W*s*x,cap.H*s); ctx.stroke(); }
+  for(const x of [0.40,0.60]){ ctx.beginPath(); ctx.moveTo(cap.W*s*x,0); ctx.lineTo(cap.W*s*x,cap.H*s); ctx.stroke(); }
+  ctx.setLineDash([]); ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(cap.W*s/2,0); ctx.lineTo(cap.W*s/2,cap.H*s); ctx.stroke(); ctx.setLineDash([8,6]); ctx.lineWidth=1; ctx.strokeStyle='rgba(255,255,255,.35)';   // 畫面正中間：身體中間對準這條線
   ctx.beginPath(); ctx.moveTo(0,cap.H*s*0.07); ctx.lineTo(cap.W*s,cap.H*s*0.07); ctx.stroke();
   ctx.setLineDash([]);
   { const big=document.body.classList.contains('self-cap'), fs=big?Math.round(cap.W*s/16):13; ctx.font='bold '+fs+'px system-ui,sans-serif'; const tw=ctx.measureText('下胸對準這條線').width; ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(4,cap.H*s/2-fs-12,tw+12,fs+8); ctx.fillStyle=col; ctx.fillText('下胸對準這條線',10,cap.H*s/2-10); }
   drawGeo(ctx,fr,cap.view,s);
+  if(cap.state==='align'||cap.state==='countdown') drawLevel(ctx,cap.W*s);
   if(P){
     const S=mid(P.ls,P.rs), Hm=mid(P.lh,P.rh), c=lerp(S,Hm,0.5);
     ctx.fillStyle=col; ctx.beginPath(); ctx.arc(c.x*s,c.y*s,7,0,7); ctx.fill();
