@@ -1888,6 +1888,7 @@ function frontSeries(data,k){
   const b=ma(fx,8*fps), hp=ma(ma(fx.map((x,i)=>x-b[i]),0.3*fps),0.3*fps);
   return {x:ma(b,fps), y:ma(fy,2*fps), hp};
 }
+const TRAIL_MEM={};   // 這次打開網頁做過的呼吸軌跡影片，看、存、上傳共用，不用重做
 async function trailVideo(id, label, onProg){
   const blob=await getVideo(id), data=await IDB.get('blobs', id+'_cap'), r=REC[id];
   if(!blob||!data) throw new Error('找不到這段的影片或量測資料');
@@ -3321,7 +3322,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     body.querySelectorAll('[data-tv]').forEach(b=>b.onclick=async()=>{ const c=b.dataset.tv;
       if(made[c]){ saveFiles([made[c]]).then(done,fail); return; }
       const others=[...body.querySelectorAll('[data-tv]')].filter(x=>x!==b); others.forEach(x=>x.disabled=true); b.disabled=true;
-      try{ const out=await trailVideo(recId(sid,c), CSHORT[c], f=>{ msg.textContent=`${CSHORT[c]}：製作中 ${Math.round(f*100)}%，請不要切換畫面`; });
+      try{ const id=recId(sid,c), out=TRAIL_MEM[id]||(TRAIL_MEM[id]=await trailVideo(id, CSHORT[c], f=>{ msg.textContent=`${CSHORT[c]}：製作中 ${Math.round(f*100)}%，請不要切換畫面`; }));
         made[c]=new File([out],`呼吸_${stamp}_${CSHORT[c]}_呼吸軌跡.${ext(out)}`,{type:out.type||'video/mp4'});
         b.textContent='儲存'; b.classList.add('primary'); msg.innerHTML=`<span class="msg-ok">${CSHORT[c]}的分析影片做好了，按「儲存」。「存影片和數據」也會一起帶上。</span>`; }
       catch(e){ msg.innerHTML='<span class="msg-bad">做不出分析影片：'+escapeHtml(e.message||String(e))+'。可以先存原始影片。</span>'; }
@@ -3350,7 +3351,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       // 呼吸軌跡影片：在手機上重播一次、畫上量測線和殘影，做好就上傳（2026-12-16 使用者：軌跡影片也要放進雲端）
       let trailMsg='';
       for(const c of SELF_CONDS){ const r=REC[recId(sid,c)]; if(!r||!r.phone||!r.phone.hasVideo||(r.phone.up&&r.phone.up.trail)) continue;
-        try{ const out=await trailVideo(r.id, CSHORT[c], q=>show(`製作${CSHORT[c]}的呼吸軌跡影片 ${Math.round(q*100)}%，請不要切換畫面或關掉螢幕`));
+        try{ const out=TRAIL_MEM[r.id]||(TRAIL_MEM[r.id]=await trailVideo(r.id, CSHORT[c], q=>show(`製作${CSHORT[c]}的呼吸軌跡影片 ${Math.round(q*100)}%，請不要切換畫面或關掉螢幕`)));
           const f=new File([out],`呼吸_${stamp}_${CSHORT[c]}_呼吸軌跡.${/mp4/.test(out.type)?'mp4':'webm'}`,{type:out.type||'video/mp4'});
           await uploadFile(sid,f,q=>show(`上傳${CSHORT[c]}的呼吸軌跡影片 ${Math.round(q*100)}%`));
           r.phone.up=Object.assign({},r.phone.up,{trail:new Date().toISOString()}); await putRec(r); }
@@ -3387,17 +3388,31 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       ${ch===null?'<p class="small res-up" style="margin:0 0 8px">肚子被手臂擋住，這次量不到胸口和肚子的比例和同步；下次手垂在身體兩側再測。</p>':''}
       ${ch!==null?`<div class="split res-split" role="img" aria-label="胸口 ${ch}%，肚子 ${100-ch}%"><i style="width:${ch}%;background:var(--chest-c)"></i><i style="width:${100-ch}%;background:var(--belly-c)"></i></div>`:''}
       <table class="cmp res-cmp"><tr><th>三段比較</th><th>次／分</th><th>胸口</th><th>時間差</th></tr>${SELF_CONDS.map(c=>{ const q=C[c]&&(C[c].p2||C[c]); return `<tr><td>${CSHORT[c]}</td><td>${q?fmt(q.rr,0):'—'}</td><td>${q&&isF(q.rcPct)?fmt(q.rcPct,0)+'%':'—'}</td><td>${q?fmt(q.phase,0)+'°':'—'}</td></tr>`; }).join('')}</table>
-      <div class="res-tools"><button class="btn" id="selfVid" type="button">看錄影</button><button class="btn" id="selfDl" type="button">存檔</button><button class="btn" id="selfWhy2" type="button">數字怎麼看</button></div>
+      <div class="res-tools"><button class="btn" id="selfVid" type="button">看影片和呼吸軌跡</button><button class="btn" id="selfDl" type="button">存檔</button><button class="btn" id="selfWhy2" type="button">數字怎麼看</button></div>
       ${UPLOAD.url&&CONSENT[sid]===true?'<p class="small res-up" id="upMsg">準備上傳…</p>':''}
       <p class="small res-note">描述胸廓動作，不是診斷。</p>
       <div class="self-acts"><button class="btn big" id="selfHome">回首頁</button><button class="btn primary big" id="selfAgain">再測一次</button></div>`;
     $('#selfAgain').onclick=()=>this.startSelf();
     $('#selfHome').onclick=()=>{ location.hash=''; };
     $('#selfDl').onclick=()=>this.selfDownloads(sid);
-    $('#selfVid').onclick=async()=>{ showInfo('看錄影','<p class="small">讀取中…</p>'); const body=$('#infoPopBody'), parts=[];
+    // 看影片：每段可以切換「原始錄影／呼吸軌跡」；呼吸軌跡第一次看要在手機上做約 1 分鐘（2026-12-16 使用者：受測者想看自己的呼吸軌跡）
+    $('#selfVid').onclick=async()=>{ showInfo('看影片','<p class="small">讀取中…</p>'); const body=$('#infoPopBody'), parts=[], urls={};
       for(const c of SELF_CONDS){ const r=REC[recId(sid,c)]; if(!r||!r.phone) continue; const b=await getVideo(r.id);
-        parts.push(`<h4 style="margin:10px 0 4px">${CSHORT[c]}</h4>`+(b?`<video class="cnt-video" controls playsinline preload="metadata" src="${URL.createObjectURL(b)}" style="width:100%;max-height:42dvh;border-radius:8px;background:#000"></video>`:`<p class="small">沒有影片${r.phone.videoErr?'：'+escapeHtml(r.phone.videoErr):''}</p>`)); }
-      body.innerHTML=parts.join('')||'<p>這次沒有影片。</p>'; };
+        if(b) urls[c]=URL.createObjectURL(b);
+        parts.push(`<h4 style="margin:12px 0 6px">${CSHORT[c]}</h4>`+(b?`<div class="seg" role="group" aria-label="${CSHORT[c]}影片" style="display:flex;gap:6px;margin-bottom:6px"><button class="btn primary" type="button" data-vw="raw" data-c="${c}">原始錄影</button><button class="btn" type="button" data-vw="trail" data-c="${c}">呼吸軌跡</button></div><video id="vw_${c}" class="cnt-video" controls playsinline preload="metadata" src="${urls[c]}" style="width:100%;max-height:42dvh;border-radius:8px;background:#000"></video><p class="small" id="vwm_${c}" style="margin:4px 0 0"></p>`:`<p class="small">沒有影片${r.phone.videoErr?'：'+escapeHtml(r.phone.videoErr):''}</p>`)); }
+      body.innerHTML=(parts.join('')||'<p>這次沒有影片。</p>')+(parts.length?'<p class="small" style="margin-top:10px">呼吸軌跡：紅線是胸口、藍線是肚子的量測位置；黃色殘影是胸口到肚子前緣最近 5 秒的位置，前後的起伏放大 12 倍才看得出來。下面的曲線是胸口和肚子一呼一吸的起伏。</p>':'');
+      let busy=false;
+      body.querySelectorAll('[data-vw]').forEach(btn=>btn.onclick=async()=>{ const c=btn.dataset.c, id=recId(sid,c), v=$('#vw_'+c), m=$('#vwm_'+c), pair=body.querySelectorAll(`[data-c="${c}"]`);
+        const pick=k=>pair.forEach(x=>x.classList.toggle('primary',x.dataset.vw===k));
+        if(btn.dataset.vw==='raw'){ v.src=urls[c]; pick('raw'); m.textContent=''; return; }
+        if(!TRAIL_MEM[id]){ if(busy||this.uploading){ m.textContent=this.uploading?'正在上傳，上傳時也會做呼吸軌跡，等上傳完再按一次。':'另一段正在做，等它做完再按。'; return; }
+          busy=true; btn.disabled=true;
+          try{ TRAIL_MEM[id]=await trailVideo(id, CSHORT[c], q=>{ m.textContent=`做呼吸軌跡 ${Math.round(q*100)}%，大約 1 分鐘，請不要切換畫面`; }); }
+          catch(e){ m.innerHTML='<span class="msg-bad">做不出呼吸軌跡：'+escapeHtml(e&&e.message||String(e))+'</span>'; busy=false; btn.disabled=false; return; }
+          busy=false; btn.disabled=false; }
+        if(!urls['t'+c]) urls['t'+c]=URL.createObjectURL(TRAIL_MEM[id]);
+        v.src=urls['t'+c]; pick('trail'); m.textContent=''; v.play().catch(()=>{}); });
+    };
     this.autoUpload(sid);
     $('#selfWhy2').onclick=()=>{ showInfo('數字怎麼看',`<ul>
       <li><b>呼吸次數</b>：研究中健康運動族群坐著休息約 15.4 ± 3.5 次／分（Smyth et al., 2022）。只是參考，不判斷快慢。</li>
