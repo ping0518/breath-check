@@ -1244,6 +1244,25 @@ function armBlocks(P,useL,C,L,antDir){
   const fwd=(w.x-e.x)*antDir>0.25*L, spans=C.y>=Math.min(e.y,w.y)-0.05*L && C.y<=Math.max(e.y,w.y)+0.05*L;
   return fwd && spans;
 }
+// 大腿上緣保護：坐姿時髖部低、大腿抬高，肚子線放在肚臍高度常常剛好落在肚子和大腿的交界，量到的是大腿（2026-12-16 使用者實測 20:19：藍點在大腿上，慢、快呼吸次數和相位角都不對）
+// 做法：從下胸線往下一列一列看身體前緣到軀幹中線的距離；到了大腿，前緣會突然往前跳很多（或一路延伸到膝蓋、超出量測範圍）。
+// 找到這一列後往上退 0.10×軀幹長（避開肚子和大腿中間的摺痕），當作肚子線最低可以放的位置。對位時量、錄影時固定不變（本專題規定）
+// 2026-12-16 第一版用「髖到膝連線往上 0.17×軀幹長」估大腿上緣，用 20:19 影片重跑沒有作用（實際大腿上緣在髖點上方約 0.28×軀幹長），改成直接看輪廓
+let AB_LIM=null;
+function thighLimit(P,md,mw,mh,W){
+  if(window.__noThighLim) return null;
+  const k=mw/W, useL=(P.ls.v+P.lh.v)>=(P.rs.v+P.rh.v), sh=useL?P.ls:P.rs, hp=useL?P.lh:P.rh, ear=useL?P.le:P.re;
+  const antDir=Math.sign(P.nose.x-ear.x)||1, L=dist(sh,hp); if(L<20) return null;
+  const maxS=Math.round(1.0*L*k), f0=REG[1].f, y0=Math.round(lerp(sh,hp,f0).y*k), y1=Math.round(hp.y*k), jump=0.15*L*k;
+  const hist=[];
+  for(let y=y0;y<=y1;y++){ const t=f0+(1-f0)*((y-y0)/Math.max(1,y1-y0)), C=lerp(sh,hp,t), run=rowRun(md,mw,mh,C.x*k,y,antDir,maxS);
+    const lim=()=>{ const f=t-0.10; return +Math.max(f0+0.08,Math.min(0.80,f)).toFixed(2); };
+    if(!isF(run)){ if(hist.length>=3) return lim(); continue; }   // 一路延伸到膝蓋，超出量測範圍
+    if(hist.length>=3 && run-Math.min(...hist.slice(-6))>jump) return lim();
+    hist.push(run); }
+  return 0.80;
+}
+const abF=f=>isF(AB_LIM)?Math.min(f,AB_LIM):f;
 function measureSide(P,md,mw,mh,W){
   const k=mw/W, useL=(P.ls.v+P.lh.v)>=(P.rs.v+P.rh.v);
   const sh=useL?P.ls:P.rs, hp=useL?P.lh:P.rh, ear=useL?P.le:P.re;
@@ -1252,15 +1271,15 @@ function measureSide(P,md,mw,mh,W){
   const hb=Math.max(1,0.03*L*k), maxS=Math.round(1.0*L*k);
   const r={};
   for(const g of REG){
-    const C=lerp(sh,hp,g.f);
+    const C=lerp(sh,hp,g.k==='ab'?abF(g.f):g.f);
     const ant=band(md,mw,mh,C.x*k,C.y*k,hb,antDir,maxS)/k;
     const post=band(md,mw,mh,C.x*k,C.y*k,hb,-antDir,maxS)/k;
     r[g.k]={ant, post, d:ant+post, C};
   }
-  if(!frontClear(md,mw,mh,sh,hp,REG[1].f,REG[2].f,antDir,k,L,maxS) || armBlocks(P,useL,r.ab.C,L,antDir) || r.ab.ant-r.lc.ant>0.15*L) r.ab={ant:NaN, post:r.ab.post, d:NaN, C:r.ab.C, blocked:true};
+  if(!frontClear(md,mw,mh,sh,hp,REG[1].f,abF(REG[2].f),antDir,k,L,maxS) || armBlocks(P,useL,r.ab.C,L,antDir) || r.ab.ant-r.lc.ant>0.15*L) r.ab={ant:NaN, post:r.ab.post, d:NaN, C:r.ab.C, blocked:true};
   let r2=null;
-  if(CUR_CAL){ r2={}; for(const g of REG){ const C=lerp(sh,hp,CUR_CAL[g.k]); const ant=band(md,mw,mh,C.x*k,C.y*k,hb,antDir,maxS)/k, post=band(md,mw,mh,C.x*k,C.y*k,hb,-antDir,maxS)/k; r2[g.k]={ant,post,d:ant+post,C}; }
-    if(!frontClear(md,mw,mh,sh,hp,CUR_CAL.lc,CUR_CAL.ab,antDir,k,L,maxS) || armBlocks(P,useL,r2.ab.C,L,antDir) || r2.ab.ant-r2.lc.ant>0.15*L) r2.ab={ant:NaN, post:r2.ab.post, d:NaN, C:r2.ab.C, blocked:true}; }
+  if(CUR_CAL){ r2={}; for(const g of REG){ const C=lerp(sh,hp,g.k==='ab'?abF(CUR_CAL.ab):CUR_CAL[g.k]); const ant=band(md,mw,mh,C.x*k,C.y*k,hb,antDir,maxS)/k, post=band(md,mw,mh,C.x*k,C.y*k,hb,-antDir,maxS)/k; r2[g.k]={ant,post,d:ant+post,C}; }
+    if(!frontClear(md,mw,mh,sh,hp,CUR_CAL.lc,abF(CUR_CAL.ab),antDir,k,L,maxS) || armBlocks(P,useL,r2.ab.C,L,antDir) || r2.ab.ant-r2.lc.ant>0.15*L) r2.ab={ant:NaN, post:r2.ab.post, d:NaN, C:r2.ab.C, blocked:true}; }
   const contour=CONTOUR_F.map(f=>{ const C=lerp(sh,hp,f); return band(md,mw,mh,C.x*k,C.y*k,hb,-antDir,maxS)/k; });
   return {ok:true, L, r, r2, contour,
     st:{cva:Math.atan2(sh.y-ear.y,(ear.x-sh.x)*antDir)*deg, lean:Math.atan2((sh.x-hp.x)*antDir, hp.y-sh.y)*deg, headFwd:(ear.x-sh.x)*antDir/L*100},
@@ -1320,7 +1339,7 @@ async function processVideo(file, view, onProg){
   const W=Math.round(vw*sc), H=Math.round(vh*sc);
   const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
   const ctx=cv.getContext('2d');
-  const frames=[]; let sm=null, snap=null; const snapI=Math.floor(n/2);
+  const frames=[]; let sm=null, snap=null; const limBuf=[]; AB_LIM=null; const snapI=Math.floor(n/2);
   if(!MASK_CPU){   // 先拿幾張畫面測試遮罩，GPU 讀不到就改用 CPU
     for(let q=0;q<3 && !MASK_CPU;q++){ await seekTo(video,dur*(0.3+0.2*q)); ctx.drawImage(video,0,0,W,H);
       landmarker.detectForVideo(cv, tsBase+q*40, res=>{ const m=res.segmentationMasks&&res.segmentationMasks[0]; if(res.landmarks&&res.landmarks.length&&m) noteMask(m.getAsFloat32Array()); }); }
@@ -1338,6 +1357,7 @@ async function processVideo(file, view, onProg){
       const m=res.segmentationMasks && res.segmentationMasks[0];
       if(!m) return;
       const md=m.getAsFloat32Array();
+      if(view==='side' && t<3){ const l=thighLimit(sm,md,m.width,m.height,W); if(isF(l)){ limBuf.push(l); AB_LIM=median(limBuf); } }   // 預錄影片：用前 3 秒決定肚子線上限，之後固定
       fr = view==='side' ? measureSide(sm,md,m.width,m.height,W) : measureFrontal(sm,md,m.width,m.height,W,view);
       fr.t=t;
     });
@@ -1348,7 +1368,8 @@ async function processVideo(file, view, onProg){
   onProg(1);
   tsBase += Math.round(dur*1000)+1000;
   URL.revokeObjectURL(url);
-  return {frames, fps, W, H, snap, duration:video.duration, analyzed:dur};
+  const abLim=AB_LIM; AB_LIM=null;
+  return {frames, fps, W, H, snap, duration:video.duration, analyzed:dur, abLim};
 }
 
 // ===================== 呼吸分析 =====================
@@ -1452,7 +1473,8 @@ function analyzeView(view, data){
   out.raw=raw; out.filt=filt;
   const RC=filt.uc.map((v,i)=>(v+filt.lc[i])/2), AB=filt.ab;
   out.RC=RC; out.AB=AB;
-  const br=analyzeBreathing(RC,AB,fps); out.br=br;
+  // 肚子被擋住時，肚子那條線是雜訊，呼吸次數只用胸口算（2026-12-16 使用者實測：肚子量到大腿時慢呼吸算成 16 次）
+  const br=analyzeBreathing(RC, out.abBlocked? RC.slice() : AB, fps); out.br=br;
   // 靜態型態（未濾波中位數）
   const stat={};
   if(view==='side'){
@@ -1888,8 +1910,18 @@ function frontSeries(data,k){
   const b=ma(fx,8*fps), hp=ma(ma(fx.map((x,i)=>x-b[i]),0.3*fps),0.3*fps);
   return {x:ma(b,fps), y:ma(fy,2*fps), hp};
 }
-const TRAIL_MEM={};   // 這次打開網頁做過的呼吸軌跡影片，看、存、上傳共用，不用重做
-async function trailVideo(id, label, onProg){
+// 呼吸軌跡影片：做好就存在手機（下次打開不用重做），一次只做一段；看、存、上傳共用同一份（2026-12-16 使用者：軌跡影片做很慢）
+const TRAIL_MEM={}; let TRAIL_JOB=null;
+async function putTrail(id,b){ TRAIL_MEM[id]=b; try{ await IDB.put('blobs',id+'_trail',b); }catch(e){ try{ await IDB.put('blobs',id+'_trail',{buf:await b.arrayBuffer(),type:b.type||'video/mp4'}); }catch(e2){} } }
+async function getTrail(id){ if(TRAIL_MEM[id]) return TRAIL_MEM[id]; let v=null; try{ v=await IDB.get('blobs',id+'_trail'); }catch(e){}
+  if(v&&v.buf) v=new Blob([v.buf],{type:v.type||'video/mp4'}); if(v instanceof Blob&&v.size){ TRAIL_MEM[id]=v; return v; } return null; }
+async function ensureTrail(id,label,onProg,abort){
+  for(;;){ const have=await getTrail(id); if(have) return have;
+    if(!TRAIL_JOB) break; const j=TRAIL_JOB; if(j.id===id && onProg) j.subs.push(onProg); await j.p.catch(()=>{}); }
+  const job={id, subs:onProg?[onProg]:[], q:0}; TRAIL_JOB=job;
+  job.p=trailVideo(id,label,q=>{ job.q=q; job.subs.forEach(f=>f(q)); },abort).then(async b=>{ await putTrail(id,b); return b; });
+  try{ return await job.p; } finally{ if(TRAIL_JOB===job) TRAIL_JOB=null; } }
+async function trailVideo(id, label, onProg, abort){
   const blob=await getVideo(id), data=await IDB.get('blobs', id+'_cap'), r=REC[id];
   if(!blob||!data) throw new Error('找不到這段的影片或量測資料');
   const cv=document.createElement('canvas'); if(!cv.captureStream||typeof MediaRecorder==='undefined') throw new Error('這個瀏覽器不支援製作影片');
@@ -1901,7 +1933,7 @@ async function trailVideo(id, label, onProg){
   const vw=v.videoWidth||data.W, vh=v.videoHeight||data.H, sc=Math.min(1,720/vw), OW=Math.round(vw*sc/2)*2, VH=Math.round(vh*sc/2)*2, PH=Math.round(OW*0.5), OH=VH+PH;
   cv.width=OW; cv.height=OH; const g=cv.getContext('2d'), kx=OW/data.W, ky=VH/data.H, u=OW/400;
   const RED='#c4313b', BLUE='#2350a0', INK='#16202b', PAPER='#fcfcfa', FONT=`"Noto Sans TC",system-ui,sans-serif`;
-  const p=r&&r.phone||{}, head=`${label}　${fmt(p.rr,1)} 次／分　相位角 ${fmt(p.phase,0)}°　胸口 ${fmt(p.rcPct,0)}%`;
+  const p=r&&r.phone&&(r.phone.p2||r.phone)||{}, head=`${label}　${fmt(p.rr,1)} 次／分　相位角 ${fmt(p.phase,0)}°　胸口 ${fmt(p.rcPct,0)}%`;
   const px=12*u, pw=OW-24*u, top=VH+40*u, ph=PH-56*u, yR=top+ph*0.27, yA=top+ph*0.75, X=i=>px+i/(n-1)*pw;
   const curve=(arr,y0,col,w,upto)=>{ g.strokeStyle=col; g.lineWidth=w; g.beginPath(); for(let i=0;i<=upto;i++){ const x=X(i), y=y0-arr[i]/M*ph*0.22; i?g.lineTo(x,y):g.moveTo(x,y); } g.stroke(); };
   const stream=cv.captureStream(30), mime=pickMime(), chunks=[];
@@ -1929,8 +1961,10 @@ async function trailVideo(id, label, onProg){
     return t;
   };
   draw(); mr.start(500); await v.play();
-  await new Promise(ok=>{ const tick=()=>{ const t=draw(); if(v.ended||t>=n/fps){ ok(); return; } v.requestVideoFrameCallback?v.requestVideoFrameCallback(tick):requestAnimationFrame(tick); }; tick(); });
-  v.pause(); mr.stop(); await done; URL.revokeObjectURL(v.src);
+  let stopped=false;
+  try{ await new Promise((ok,no)=>{ const tick=()=>{ if(abort&&abort()){ no(new Error('先暫停，等一下再接著做')); return; } const t=draw(); if(v.ended||t>=n/fps){ ok(); return; } v.requestVideoFrameCallback?v.requestVideoFrameCallback(tick):requestAnimationFrame(tick); }; tick(); }); }
+  catch(e){ stopped=e; }
+  v.pause(); mr.stop(); await done; URL.revokeObjectURL(v.src); if(stopped) throw stopped;
   return new Blob(chunks,{type:(mr.mimeType||mime||'video/webm').split(';')[0]});
 }
 function download(name,text,type){ saveFiles([new File([text],name,{type})]); }
@@ -2362,15 +2396,15 @@ function metroTest(){ metroUnlock(); const el=metro.el; if(!el) return; clearInt
   el.onended=()=>{ el.onended=null; if(gen===metro.gen){ el.src=SILENT_WAV; el.loop=true; el.play().catch(()=>{}); } }; }
 function metroStart(bpm){
   metroStop(); if(!bpm) return; metroUnlock(); const el=metro.el, gen=metro.gen, half=60/bpm/2;
-  const voice=()=>{ if(gen!==metro.gen) return; clearInterval(metro.timer); let k=0; const tick=()=>{ say(k%2?'吐':'吸'); k++; }; tick(); metro.timer=setInterval(tick, half*1000); metro.mode='voice'; };
+  const voice=()=>{ if(gen!==metro.gen) return; clearInterval(metro.timer); let k=0; const tick=()=>{ say(k%2?'吐':'吸'); k++; }; metro.t0=performance.now(); tick(); metro.timer=setInterval(tick, half*1000); metro.mode='voice'; };
   if(!el){ voice(); return; }
   el.onended=null; el.loop=true; el.muted=false; el.volume=1; el.src=metroWav(bpm); el.currentTime=0;
-  el.play().then(()=>{ if(gen!==metro.gen) return; metro.mode='beep';
+  el.play().then(()=>{ if(gen!==metro.gen) return; metro.mode='beep'; metro.t0=performance.now();
     // 語音提示可能把音檔打斷，每秒檢查一次，停了就接著播
     metro.timer=setInterval(()=>{ if(el.paused) el.play().catch(()=>{}); },1000); }).catch(voice);
 }
 function metroOff(){ metroStop(); try{ metro.el&&metro.el.pause(); }catch(e){} }
-function metroStop(){ clearInterval(metro.timer); metro.timer=null; metro.mode=null; metro.gen++;
+function metroStop(){ clearInterval(metro.timer); metro.timer=null; metro.mode=null; metro.gen++; metro.t0=null;
   const el=metro.el; if(el && el.src!==SILENT_WAV){ try{ el.src=SILENT_WAV; el.loop=true; el.play().catch(()=>{}); }catch(e){} } }
 const USE_IMU=false;   // 2026-12-06 決定：這次只比手機和人工計數；之後加 IMU 時改成 true
 const SYNC_HOLD=5, SYNC_LEAD=8;
@@ -2386,7 +2420,7 @@ function calibTick(now){
     else { speak('沒看到你的手指，沒關係，這次直接量。手放下來，垂在旁邊就好。'); cap.calSkip=cap.session.subj; cap.cal=null; cap.state='align'; cap.okSince=null; } return; }
   if(!P) return;
   // 語音還在講、或換步驟不到 2.5 秒，先不記（2026-12-16 測試：肋骨下緣的語音還沒講完，位置就被記下了）
-  if(now-st.t0<2500 || (window.speechSynthesis&&speechSynthesis.speaking&&now-st.t0<15000)){   // 最多等語音 15 秒，避免手機回報錯誤時卡住
+  if(now-st.t0<2500 || (!ttsQuiet(1000)&&now-st.t0<15000)){   // 最多等語音 15 秒，避免手機回報錯誤時卡住
     st.buf=[]; st.t0w=now; return; }
   const useL=(P.ls.v+P.lh.v)>=(P.rs.v+P.rh.v), sh=useL?P.ls:P.rs, hp=useL?P.lh:P.rh, tip=useL?P.li:P.ri;
   if(!tip || tip.v<0.3) return;
@@ -2427,7 +2461,18 @@ function camFrameRate(stream){
 const TTS_RATE=0.85; let ttsVoice=null;
 function pickVoice(){ try{ const vs=speechSynthesis.getVoices().filter(v=>/zh[-_]TW/i.test(v.lang)); if(!vs.length) return; ttsVoice=vs.find(v=>/enhanced|premium|增強|高品質|natural/i.test(v.name))||vs.find(v=>v.default)||vs[0]; }catch(e){} }
 if(window.speechSynthesis){ pickVoice(); try{ speechSynthesis.addEventListener('voiceschanged',pickVoice); }catch(e){} }
-function tts(t){ if(!window.speechSynthesis) return; try{ speechSynthesis.cancel(); (String(t).match(/[^。！？]+[。！？]?/g)||[]).map(x=>x.trim()).filter(Boolean).forEach(x=>{ const u=new SpeechSynthesisUtterance(x); u.lang='zh-TW'; if(ttsVoice) u.voice=ttsVoice; u.rate=TTS_RATE; u.pitch=1; speechSynthesis.speak(u); }); }catch(e){} }
+// 記下語音什麼時候真的講完：iPhone 有時不回報講完，就用字數估計（每字約 0.3 秒），最多多等 3 秒（2026-12-16 使用者：講解還沒完就開始倒數、有時一分鐘沒聲音）
+const TTS={gen:0, est:0, end:0, hold:0};
+function ttsBusy(){ const n=performance.now(); return n<TTS.end && n<TTS.est+3000; }
+function ttsQuiet(ms){ const n=performance.now(); return !ttsBusy() && n-Math.min(TTS.end,TTS.est+3000)>=ms; }
+function tts(t){ if(!window.speechSynthesis) return;
+  const wait=TTS.hold-performance.now(); if(wait>0){ const g=TTS.gen; setTimeout(()=>{ if(g===TTS.gen) tts(t); },wait); return; }   // 錄完先安靜一下再說話
+  try{ speechSynthesis.cancel(); const g=++TTS.gen, parts=(String(t).match(/[^。！？]+[。！？]?/g)||[]).map(x=>x.trim()).filter(Boolean);
+    TTS.est=performance.now()+String(t).length*300/TTS_RATE+600; TTS.end=Infinity;
+    parts.forEach((x,i)=>{ const u=new SpeechSynthesisUtterance(x); u.lang='zh-TW'; if(ttsVoice) u.voice=ttsVoice; u.rate=TTS_RATE; u.pitch=1;
+      if(i===parts.length-1) u.onend=u.onerror=()=>{ if(g===TTS.gen) TTS.end=performance.now(); };
+      speechSynthesis.speak(u); });
+    if(!parts.length) TTS.end=performance.now(); }catch(e){ TTS.end=performance.now(); } }
 function say(t){ tts(t); }
 function showInfo(title,html){ $('#infoPopT').textContent=title; $('#infoPopBody').innerHTML=html; $('#infoPop').hidden=false; $('#infoPopClose').focus(); }
 function hideInfo(){ $('#infoPop').hidden=true; }
@@ -2546,7 +2591,7 @@ function capGo(step){
   cap.step=step; setStepper(step);
   if(step>=4){ capFinish(); return; }
   const view=CAP_VIEWS[step-1];
-  Object.assign(cap,{view, state:'align', okSince:null, frames:[], snap:null, recStart:0, cues:{}, pos:null, cdBad:null});
+  Object.assign(cap,{view, state:'align', okSince:null, frames:[], snap:null, recStart:0, cues:{}, pos:null, cdBad:null, abBuf:[]}); AB_LIM=null;
   $('#capInstr').innerHTML=`<b>${escapeHtml(cap.session.subj||'')}・${condOf(cap.cond).name}　${cap.views.indexOf(view)+1}/${cap.views.length}　${CAP_INFO[view].title}：</b>${CAP_INFO[view].instr}`;
   $('#capProg').style.width='0%'; $('#capTime').textContent='尚未錄影'; $('#capCount').textContent='';
   $('#capRedo').hidden=true; $('#capNext').hidden=true; $('#capSkip').hidden=false; $('#capRecBtn').hidden=false;
@@ -2572,17 +2617,18 @@ function capChecks(P,fr,view,W,H){
   const headOk = P.nose.y>0.07*H;
   add('頭頂到髖部完整入鏡', hipOk&&hipLow&&headOk, !headOk?'頭部太靠近畫面上緣：腳架往後移':'髖部太靠近畫面下緣：腳架往後移（或確認鏡頭高度沒有太高）');
   const S=mid(P.ls,P.rs), Hm=mid(P.lh,P.rh), L=dist(S,Hm), ratio=L/H;
-  // 軀幹長占畫面高度 0.30–0.55（坐姿取景的自訂範圍：太小像素不夠，太大邊緣容易出框）
-  add('拍攝距離', ratio>=0.30&&ratio<=0.55, ratio<0.30?'人太小：腳架往前移近一些':'人太大：腳架往後移一些');
+  // 軀幹長占畫面高度 0.25–0.55（坐姿取景的自訂範圍：太小像素不夠，太大邊緣容易出框）。2026-12-16 放寬下限：手機直放在建議的 1.2 公尺時約落在 0.3 上下，原本一直被判「太遠」（本專題規定）
+  add('拍攝距離', ratio>=0.25&&ratio<=0.55, ratio<0.25?'人太小：腳架往前移近一些':'人太大：腳架往後移一些');
   add('左右置中', Hm.x>0.35*W&&Hm.x<0.65*W, '受測者不在畫面中央：請把椅子放回 X 標記，或轉動腳架對準');
   // 鏡頭高度：手機水平時畫面中心列＝鏡頭高度，應落在肩與髖的中間（約下胸）
   const chest=lerp(S,Hm,0.5), off=(chest.y-H/2)/H;
   const sj=getSubject(), cmPerPx = sj.torsoCm? sj.torsoCm/L : sj.height? sj.height*0.30/L : null;
   const dcm = cmPerPx? Math.round(Math.abs(chest.y-H/2)*cmPerPx) : null;
-  add('鏡頭對準下胸', Math.abs(off)<0.06, off<0 ? `鏡頭太低：腳架升高${dcm?'約 '+dcm+' cm':''}` : `鏡頭太高：腳架降低${dcm?'約 '+dcm+' cm':''}`);
+  // ±10% 畫面高：自己擺手機很難調更準，2026-12-16 由 ±6% 放寬（本專題規定）
+  add('鏡頭對準下胸', Math.abs(off)<0.10, off<0 ? `鏡頭太低：腳架升高${dcm?'約 '+dcm+' cm':''}` : `鏡頭太高：腳架降低${dcm?'約 '+dcm+' cm':''}`);
   if(orient.ok && !orient.flat && performance.now()-orient.t<2000){
-    const lvl=Math.abs(orient.pitch)<3 && Math.abs(orient.roll)<3;
-    add(`手機水平（俯仰 ${fmt(orient.pitch,0)}°、左右 ${fmt(orient.roll,0)}°）`, lvl, Math.abs(orient.pitch)>=3? (orient.pitch>0?'手機往上仰：請調正':'手機往下俯：請調正') : '手機左右歪斜：請調正');
+    const lvl=Math.abs(orient.pitch)<5 && Math.abs(orient.roll)<5;   // 自己擺手機時 3° 太難；放寬到 5°（本專題規定）
+    add(`手機水平（俯仰 ${fmt(orient.pitch,0)}°、左右 ${fmt(orient.roll,0)}°）`, lvl, Math.abs(orient.pitch)>=5? (orient.pitch>0?'手機往上仰：請調正':'手機往下俯：請調正') : '手機左右歪斜：請調正');
   } else add('手機水平（無感測器，請目測）', null, '', false);
   add('手機直立拍攝', H>W, '建議手機直立，人會比較大、量測較準', false);
   if(isF(cap.camFps)) add(`鏡頭錄影頻率 ${fmt(cap.camFps,0)} fps`, cap.camFps>=24, '這個鏡頭每秒畫面太少，呼吸數據會不準：建議改用手機錄影', false);
@@ -2619,6 +2665,7 @@ function capLoop(){
         cap.sm=emaPts(cap.sm, readPts(res.landmarks[0],cap.W,cap.H), 0.5);
         const m=res.segmentationMasks && res.segmentationMasks[0]; if(!m) return;
         const md=m.getAsFloat32Array(); if(!noteMask(md)) return;
+        if(cap.view==='side' && cap.state==='align'){ const l=thighLimit(cap.sm,md,m.width,m.height,cap.W); if(isF(l)){ const b=cap.abBuf=cap.abBuf||[]; b.push(l); if(b.length>45) b.shift(); AB_LIM=median(b); } }
         fr = cap.view==='side' ? measureSide(cap.sm,md,m.width,m.height,cap.W) : measureFrontal(cap.sm,md,m.width,m.height,cap.W,cap.view);
       });
     }catch(e){ console.warn(e); }
@@ -2682,25 +2729,28 @@ function capState(allOk, fr, now, items){
   if(cap.state==='align'){
     // 2026-12-16 使用者測試：提示一直換、一直講，還沒講完就倒數。改成分步驟：先找人 → 講一次怎麼坐 → 同一個問題持續 2.5 秒才提示、提示之間至少隔 7 秒、不打斷正在講的話 → 全部符合 3 秒、而且語音講完，才往下（本專題規定）
     $('#capRecBtn').disabled=!allOk;
-    const talking=!!(window.speechSynthesis&&speechSynthesis.speaking), ps=cap.pos=cap.pos||{seen:false,lastSay:-1e9,cand:null,candSince:0,said:{}};
-    const person=!!(fr&&cap.sm), say1=(t,k)=>{ if(!auto) return; speak(t); ps.lastSay=now; if(k){ ps.said[k]=now; } };
+    const talking=ttsBusy(), ps=cap.pos=cap.pos||{seen:false,lastSay:-1e9,hist:[],said:{}};
+    const person=!!cap.sm, say1=(t,k)=>{ if(!auto) return; speak(t); ps.lastSay=now; if(k){ ps.said[k]=now; } };
     if(allOk){ ps.badSince=null;
       if(cap.okSince===null){ cap.okSince=now; ps.okSaid=false; }
       if(!ps.okSaid && !talking && now-cap.okSince>800){ ps.okSaid=true; say1(cap.lead&&!calibNeeded()?'位置可以了，不要動。開始後先憋氣，我會從五數到一。':'位置可以了，先不要動。'); }
       const left=3-(now-cap.okSince)/1000;
       if(auto){ $('#capBanner').textContent= left>0?`條件符合，${left.toFixed(1)} 秒後開始…`:'條件符合，等語音講完就開始';
-        if(left<=0 && ps.okSaid && !talking){ ps.cand=null; if(calibNeeded()){ cap.state='calib'; cap.cal={step:1,t0:now,buf:[],msg:'找位置 1／3：手指按住胸口中間最下面的骨頭，停 3 秒'}; speak('錄之前，要找三個位置。第一個：用靠近鏡頭那隻手，摸著胸口中間的骨頭往下滑，摸到最下面那一小塊，按著不要動，三秒。'); } else capBeginCountdown(); } }
+        if(left<=0 && ps.okSaid && ttsQuiet(1500)){ if(calibNeeded()){ cap.state='calib'; cap.cal={step:1,t0:now,buf:[],msg:'找位置 1／3：手指按住胸口中間最下面的骨頭，停 3 秒'}; speak('錄之前，要找三個位置。第一個：用靠近鏡頭那隻手，摸著胸口中間的骨頭往下滑，摸到最下面那一小塊，按著不要動，三秒。'); } else capBeginCountdown(); } }
       else $('#capBanner').textContent='條件符合，可以開始錄影';
     } else {
       ps.badSince=ps.badSince??now; if(now-ps.badSince>700) cap.okSince=null;   // 只閃一下不重算
       const first=items.find(i=>i.block && !i.ok);
       $('#capBanner').textContent = first ? `調整：${selfHint(first)}` : '';
-      if(!person){ if(!talking && now-ps.lastSay>12000) say1('我還沒看到你。請坐到椅子上，右肩對著手機，手機大約在兩大步遠。'); }
-      else if(!ps.seen){ ps.seen=true; say1('看到你了。請坐直，右肩對著手機，雙手自然垂在身體兩側，不要放在大腿上。','intro'); }
+      if(!person){ if(!talking && now-ps.lastSay>12000) say1('我還沒看到你。請坐到椅子上，右肩對著手機，手機離你大約一點二公尺，差不多兩大步。'); }
+      else if(!ps.seen){ ps.seen=true; say1('看到你了。請坐直，大腿和地面平行，雙手自然垂在身體兩側，不要放在大腿上。','intro'); }
       else if(first){
-        if(ps.cand!==first.label){ ps.cand=first.label; ps.candSince=now; }
-        const stable=now-ps.candSince>2500, gap=now-ps.lastSay>7000, again=!ps.said[first.label] || now-ps.said[first.label]>15000;
-        if(stable && gap && again && !talking) say1(selfHint(first), first.label);
+        // 最近 3 秒最常出現的問題才講（問題一直跳來跳去時，原本永遠等不到「穩定」，會很久都不講話）
+        ps.hist.push({t:now,it:first}); while(ps.hist.length && now-ps.hist[0].t>3000) ps.hist.shift();
+        const cnt={}; let top=null; for(const h of ps.hist){ cnt[h.it.label]=(cnt[h.it.label]||0)+1; if(!top||cnt[h.it.label]>cnt[top.label]) top=h.it; }
+        const share=cnt[top.label]/ps.hist.length, span=now-ps.hist[0].t;
+        const stable=span>2000 && share>=0.5, gap=now-ps.lastSay>7000, again=!ps.said[top.label] || now-ps.said[top.label]>15000;
+        if(!talking && ((stable && gap && again) || now-ps.lastSay>12000)) say1(selfHint(top), top.label);
       }
     }
   } else if(cap.state==='countdown'){
@@ -2716,9 +2766,12 @@ function capState(allOk, fr, now, items){
     if(!cap.snap && tt>=CAP_DUR/2 && fr && fr.ok) cap.snap={url:cap.cv.toDataURL('image/jpeg',0.85), fr:Object.assign({},fr,{t:tt}), W:cap.W, H:cap.H};
     $('#capProg').style.width=Math.min(100,Math.max(0,tt)/CAP_DUR*100).toFixed(1)+'%';
     $('#capTime').textContent= tt<0 ? `對時中 ${Math.floor(t)} / ${L} 秒` : `錄影中 ${Math.floor(tt)} / ${CAP_DUR} 秒`;
-    if(tt>=CAP_DUR/2 && !cap.cues.half){ cap.cues.half=1; speak('一半了，很好，繼續。'); }
-    if(tt>=CAP_DUR-10 && !cap.cues.ten){ cap.cues.ten=1; speak('還有十秒。'); }
-    if(tt>=CAP_DUR) capStopRecording();
+    const bpm=condBpm();   // 慢、快呼吸跟著節拍時不插話，只在畫面顯示時間（2026-12-16 使用者：講話會打斷呼吸）
+    if(!bpm && tt>=CAP_DUR/2 && !cap.cues.half){ cap.cues.half=1; speak('一半了，很好，繼續。'); }
+    if(!bpm && tt>=CAP_DUR-10 && !cap.cues.ten){ cap.cues.ten=1; speak('還有十秒。'); }
+    // 跟節拍時，等最後一次吐氣做完（週期結束）才停（2026-12-16 使用者：最後一下還沒吐完就開始說話）
+    const mt=bpm&&metro.t0? (now-metro.t0)/1000 : null, per=bpm?60/bpm:0;
+    if(mt!==null ? (mt>=Math.ceil((CAP_DUR-0.05)/per)*per+0.3 || tt>=CAP_DUR+per+1) : tt>=CAP_DUR) capStopRecording();
   }
 }
 const BIG_SHORT={'偵測到受測者':'看不到人','頭頂到髖部完整入鏡':'身體沒有完整入鏡','拍攝距離':'距離不對','左右置中':'沒有在畫面中間','鏡頭對準下胸':'鏡頭高度不對','正側面對鏡頭':'轉成正側面','雙手垂放在身體兩側':'手放到身體兩側','軀幹輪廓量測':'看不清楚身體邊緣'};
@@ -2738,7 +2791,7 @@ function capBigUpd(items, allOk, now){
 function capBeginCountdown(){ cap.state='countdown'; cap.countStart=performance.now(); cap.lastSaid=null; $('#capRecBtn').disabled=true; }
 function capCountdown(now){
   const left=3-Math.floor((now-cap.countStart)/1000);
-  if(left!==cap.lastSaid){ cap.lastSaid=left; if(left>0){ $('#capCount').textContent=left; if(!cap.lead) speak(['','一','二','三'][left]); } }
+  if(left!==cap.lastSaid){ cap.lastSaid=left; if(left>0){ $('#capCount').textContent=left; if(!cap.lead) speak(['','一','二','三'][left]); else if(left===3) speak('準備。'); /* 憋氣版：只說「準備」，避免三二一接著五四三二一 */ } }
   if(now-cap.countStart>=3000){ $('#capCount').textContent=''; capStartRecording(); }
 }
 function pickMime(){
@@ -2757,11 +2810,11 @@ function capStartRecording(){
     }catch(e){ console.warn('MediaRecorder 失敗，僅保存量測資料',e); cap.recorder=null; cap.recErr='這個瀏覽器不能錄影片（'+(e&&e.name||'')+'）'; }
   } else cap.recErr='這個瀏覽器不能錄影片';
   cap.recStart=performance.now(); cap.recWall=new Date(); cap.state='recording';
-  speak(cap.lead ? '憋氣。五' : '開始錄了。'+condSay());
+  speak(cap.lead ? '開始，憋氣。五' : '開始錄了。'+condSay());
   $('#capSkip').hidden=true;
 }
 function capStopRecording(){
-  metroStop();
+  metroStop(); TTS.hold=performance.now()+1500;
   const view=cap.view, frames=cap.frames, snap=cap.snap, W=cap.W, H=cap.H, lead=cap.lead||0, startedAt=cap.recWall, recErr=cap.recErr||'';
   cap.state='done';
   const okPct=frames.filter(f=>f.ok).length/Math.max(1,frames.length)*100;
@@ -3067,7 +3120,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       }
       if(r.page==='prep'){
         h=top+`<h2 class="rec-title">先把手機和椅子擺好</h2>${PREP_FIG}`+chk([
-          ['手機<b>直放</b>在腳架上，對著你的<b>右側</b>，離椅子<b>兩大步</b>',''],
+          ['手機<b>直放</b>在腳架上，對著你的<b>右側</b>，離椅子 <b>1.2 公尺</b>（大約兩大步）',''],
           ['鏡頭高度對著<b>心窩到最下面肋骨</b>之間，之後相機會提示要升高或降低',''],
           ['坐<b>沒有椅背、扶手</b>的椅子，手<b>垂在兩側</b>，穿<b>貼身素色</b>上衣',''],
           ['手機音量按到<b>最大</b>，按下面「試聽節拍聲」，聽得到高音和低音',''],
@@ -3291,75 +3344,81 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     try{ await IDB.put('blobs', rec.id+'_cap', dat); await putRec(rec); }
     catch(e){ box.innerHTML=`<p class="msg-bad">沒有存到：${escapeHtml(e.message||String(e))}。可能是手機空間不足。</p>`; return; }
     const i=SELF_CONDS.indexOf(c), next=SELF_CONDS[i+1];
-    if(next){ box.hidden=true; this.preset={subj:sj, cond:next, self:true, page:'rest'}; this.applyPreset(); }
+    if(next){ box.hidden=true; this.preset={subj:sj, cond:next, self:true, page:'rest'}; this.applyPreset(); setTimeout(()=>this.autoUpload(sj,true),3000); }
     else { this.selfView=sj; this.rec=null; if(cap.running) capStop(true); releaseLandmarker(); camRelease(); metroOff(); this.releaseAwake(); say('三段都錄完了，辛苦了。回來手機這邊看結果吧。'); location.hash='self'; }
   },
   selfDownloads(sid){
+    // 2026-12-16 使用者：受測者自己要下載影片，不該收在「組員用」裡；每段直接列出原始影片和呼吸軌跡
     const ext=b=>/mp4/.test(b.type)?'mp4':'webm', stamp=sid.slice(5), conds=SELF_CONDS.filter(c=>{ const r=REC[recId(sid,c)]; return r&&r.phone; });
     const rows=conds.map(c=>{ const v=REC[recId(sid,c)].phone.hasVideo;
-      return `<tr><td>${CSHORT[c]}</td><td>${v?`<button class="btn" data-tv="${c}">做分析影片</button>`:'—'}</td><td>${v?`<button class="btn" data-raw="${c}" disabled>原始影片</button>`:'沒有影片'}</td></tr>`; }).join('');
+      return `<tr><td>${CSHORT[c]}</td><td>${v?`<button class="btn" data-raw="${c}" disabled aria-label="存${CSHORT[c]}原始影片">存</button>`:'沒有影片'}</td><td>${v?`<button class="btn" data-tv="${c}" disabled aria-label="存${CSHORT[c]}呼吸軌跡">存</button>`:'—'}</td></tr>`; }).join('');
     const upAll=UPLOAD.url && CONSENT[sid]===true && conds.length && conds.every(c=>{ const u=REC[recId(sid,c)].phone.up; return u&&u.video&&u.cap; });
-    // 2026-12-16 UI 測試：原本 7 個按鈕太多；一般人只需要一個，分開存和備份收進「組員用」
-    showInfo('存影片和資料',`${upAll?'<p class="msg-ok" style="margin:0 0 10px">這次的影片和數據已經上傳到專題小組，不用另外存。</p>':''}
+    showInfo('存影片和資料',`${upAll?'<p class="small" style="margin:0 0 10px">這次的影片和數據也已經上傳到專題小組。</p>':''}
       <button class="btn primary big" id="dlAll" disabled style="width:100%">讀取中…</button>
-      <p class="small">三段影片和數據表一起存。選「儲存到檔案」就存在手機，也可以選 LINE 傳給別人。</p>
+      <p class="small">三段影片、呼吸軌跡和數據表一起存。選「儲存到檔案」就存在手機，也可以選 LINE 傳給別人。</p>
+      <table class="cmp" style="margin-top:8px"><tr><th>節奏</th><th>原始影片</th><th>呼吸軌跡</th></tr>${rows}</table>
       <p class="small" id="dlMsg"></p>
-      <details class="dl-more"><summary>組員用：分開存、分析影片、備份</summary>
-      <table class="cmp"><tr><th>節奏</th><th>分析影片</th><th>原始</th></tr>${rows}</table>
-      <p class="small">分析影片會在手機上重播一次，畫上量測線和胸腹前緣的殘影，每段約 1 分鐘，期間不要切換畫面。做好後按「儲存」。</p>${this.backupHtml()}</details>`);
+      <details class="dl-more"><summary>換手機時用的備份檔</summary>${this.backupHtml()}</details>`);
     this.bindBackup();
     const body=$('#infoPopBody'), msg=$('#dlMsg'), raw={}, made={}, all=$('#dlAll');
     const done=r=>{ if(r==='shared') msg.innerHTML='<span class="msg-ok">已送出。</span>'; else if(r==='downloaded') msg.innerHTML='<span class="msg-ok">已下載。</span>'; };
     const fail=e=>{ msg.innerHTML='<span class="msg-bad">沒有存成功：'+escapeHtml(e&&e.message||String(e))+'</span>'; };
-    // 先把影片從手機資料庫讀出來，按鈕按下時就能馬上打開分享選單
-    Promise.all(conds.map(async c=>{ try{ const bl=await getVideo(recId(sid,c)); if(bl) raw[c]=new File([bl],`呼吸_${stamp}_${CSHORT[c]}_原始.${ext(bl)}`,{type:bl.type||'video/mp4'}); }catch(e){} })).then(()=>{
+    const asFile=(c,b)=>new File([b],`呼吸_${stamp}_${CSHORT[c]}_呼吸軌跡.${ext(b)}`,{type:b.type||'video/mp4'});
+    // 先把影片從手機讀出來，按鈕按下時就能馬上打開分享選單（iPhone 分享要在按下的當下）
+    Promise.all(conds.map(async c=>{ const id=recId(sid,c);
+      try{ const bl=await getVideo(id); if(bl) raw[c]=new File([bl],`呼吸_${stamp}_${CSHORT[c]}_原始.${ext(bl)}`,{type:bl.type||'video/mp4'}); }catch(e){}
+      try{ const t=await getTrail(id); if(t) made[c]=asFile(c,t); }catch(e){} })).then(()=>{
       body.querySelectorAll('[data-raw]').forEach(b=>{ b.disabled=!raw[b.dataset.raw]; if(!raw[b.dataset.raw]) b.textContent='找不到影片'; });
-      all.disabled=false; all.textContent='存影片和數據'; });
+      body.querySelectorAll('[data-tv]').forEach(b=>{ b.disabled=false; if(!made[b.dataset.tv]) b.textContent='製作'; });
+      all.disabled=false; all.textContent='全部存到手機'; });
     all.onclick=()=>{ const files=conds.map(c=>raw[c]).filter(Boolean).concat(Object.values(made));
       files.push(new File([this.csvText(sid)],`呼吸_${stamp}_數據.csv`,{type:'text/csv'}));
       saveFiles(files).then(done,fail); };
     body.querySelectorAll('[data-raw]').forEach(b=>b.onclick=()=>{ const f=raw[b.dataset.raw]; if(f) saveFiles([f]).then(done,fail); });
     body.querySelectorAll('[data-tv]').forEach(b=>b.onclick=async()=>{ const c=b.dataset.tv;
       if(made[c]){ saveFiles([made[c]]).then(done,fail); return; }
-      const others=[...body.querySelectorAll('[data-tv]')].filter(x=>x!==b); others.forEach(x=>x.disabled=true); b.disabled=true;
-      try{ const id=recId(sid,c), out=TRAIL_MEM[id]||(TRAIL_MEM[id]=await trailVideo(id, CSHORT[c], f=>{ msg.textContent=`${CSHORT[c]}：製作中 ${Math.round(f*100)}%，請不要切換畫面`; }));
-        made[c]=new File([out],`呼吸_${stamp}_${CSHORT[c]}_呼吸軌跡.${ext(out)}`,{type:out.type||'video/mp4'});
-        b.textContent='儲存'; b.classList.add('primary'); msg.innerHTML=`<span class="msg-ok">${CSHORT[c]}的分析影片做好了，按「儲存」。「存影片和數據」也會一起帶上。</span>`; }
-      catch(e){ msg.innerHTML='<span class="msg-bad">做不出分析影片：'+escapeHtml(e.message||String(e))+'。可以先存原始影片。</span>'; }
-      b.disabled=false; others.forEach(x=>x.disabled=false); });
+      b.disabled=true;
+      try{ const out=await ensureTrail(recId(sid,c), CSHORT[c], f=>{ msg.textContent=`${CSHORT[c]}的呼吸軌跡製作中 ${Math.round(f*100)}%，請不要切換畫面`; });
+        made[c]=asFile(c,out); b.textContent='儲存'; b.classList.add('primary'); msg.innerHTML=`<span class="msg-ok">${CSHORT[c]}的呼吸軌跡做好了，按「儲存」。</span>`; }
+      catch(e){ msg.innerHTML='<span class="msg-bad">做不出呼吸軌跡：'+escapeHtml(e.message||String(e))+'。可以先存原始影片。</span>'; }
+      b.disabled=false; });
   },
-  async autoUpload(sid){
-    if(!UPLOAD.url || CONSENT[sid]!==true || this.uploading) return;
-    const show=h=>{ const m=$('#upMsg'); if(m && this.selfView===sid) m.innerHTML=h; }, stamp=sid.slice(5), jobs=[];
-    for(const c of SELF_CONDS){ const r=REC[recId(sid,c)]; if(!r||!r.phone) continue; const up=r.phone.up||{};
-      if(r.phone.hasVideo && !up.video) jobs.push({r,k:'video',get:async()=>{ const b=await getVideo(r.id); return b&&new File([b],`呼吸_${stamp}_${CSHORT[c]}_原始.${/mp4/.test(b.type)?'mp4':'webm'}`,{type:b.type||'video/mp4'}); }});
-      if(!up.cap) jobs.push({r,k:'cap',get:async()=>{ const d=await IDB.get('blobs',r.id+'_cap'); return d&&new File([JSON.stringify(d)],`呼吸_${stamp}_${CSHORT[c]}_曲線資料.json`,{type:'application/json'}); }}); }
-    const miss=SELF_CONDS.filter(c=>{ const r=REC[recId(sid,c)]; return r&&r.phone&&!r.phone.hasVideo; });
-    const ok='<span class="msg-ok">已上傳到專題小組的雲端資料夾。</span>'+(miss.length?`<span class="msg-bad">${miss.map(c=>CSHORT[c]).join('、')}沒有影片可以上傳${(REC[recId(sid,miss[0])].phone.videoErr)?'：'+escapeHtml(REC[recId(sid,miss[0])].phone.videoErr):''}。</span>`:'');
-    const needTrail=SELF_CONDS.some(c=>{ const r=REC[recId(sid,c)]; return r&&r.phone&&r.phone.hasVideo&&!(r.phone.up&&r.phone.up.trail); });
-    if(!jobs.length && !needTrail){ show(ok); return; }
-    this.uploading=true;
-    try{ let tot=0, sent=0; for(const j of jobs){ j.f=await j.get(); if(j.f) tot+=j.f.size; }
-      for(const j of jobs){ if(!j.f) continue;
-        await uploadFile(sid,j.f,q=>show(`上傳到小組雲端 ${Math.round((sent+q*j.f.size)/tot*100)}%，先不要關掉這個網頁`)); sent+=j.f.size;
-        j.r.phone.up=Object.assign({},j.r.phone.up,{[j.k]:new Date().toISOString()}); await putRec(j.r); }
-      await uploadFile(sid,new File([this.csvText(sid)],`呼吸_${stamp}_數據.csv`,{type:'text/csv'}));
-      // 同一份數字也寫進雲端資料夾裡的「呼吸檢測_總表」試算表，一次檢測三列；重傳會換掉舊的列（2026-12-16 使用者：資料沒進 Google Sheet）
-      let sheetMsg='';
-      try{ const L=this.csvRows(sid); await upPost({op:'rows', folder:sid, header:L[0], rows:L.slice(1)}); }
-      catch(e){ sheetMsg=`<span class="msg-bad">總表沒有寫入：${escapeHtml(e&&e.message||String(e))}。</span>`; }
-      // 呼吸軌跡影片：在手機上重播一次、畫上量測線和殘影，做好就上傳（2026-12-16 使用者：軌跡影片也要放進雲端）
-      let trailMsg='';
-      for(const c of SELF_CONDS){ const r=REC[recId(sid,c)]; if(!r||!r.phone||!r.phone.hasVideo||(r.phone.up&&r.phone.up.trail)) continue;
-        try{ const out=TRAIL_MEM[r.id]||(TRAIL_MEM[r.id]=await trailVideo(r.id, CSHORT[c], q=>show(`製作${CSHORT[c]}的呼吸軌跡影片 ${Math.round(q*100)}%，請不要切換畫面或關掉螢幕`)));
-          const f=new File([out],`呼吸_${stamp}_${CSHORT[c]}_呼吸軌跡.${/mp4/.test(out.type)?'mp4':'webm'}`,{type:out.type||'video/mp4'});
-          await uploadFile(sid,f,q=>show(`上傳${CSHORT[c]}的呼吸軌跡影片 ${Math.round(q*100)}%`));
-          r.phone.up=Object.assign({},r.phone.up,{trail:new Date().toISOString()}); await putRec(r); }
-        catch(e){ trailMsg=`<span class="msg-bad">${CSHORT[c]}的呼吸軌跡影片沒有做成：${escapeHtml(e&&e.message||String(e))}。</span>`; } }
-      show(ok+sheetMsg+trailMsg);
-    }catch(e){ show(`<span class="msg-bad">上傳沒有完成：${escapeHtml(e&&e.message||String(e))}。</span><button class="linkbtn" id="upRetry" type="button">再試一次</button>`);
-      const b=$('#upRetry'); if(b) b.onclick=()=>this.autoUpload(sid); }
-    this.uploading=false;
+  // 測完後的處理：上傳原始影片和曲線資料 → 數據表和試算表 → 做呼吸軌跡（同意上傳的話也上傳）。
+  // 段與段之間休息時就先開始（rest=true：不寫數據表；開始錄下一段前會先暫停），結果頁再把剩下的做完（2026-12-16 使用者：加快上傳和看軌跡的速度）
+  async autoUpload(sid, rest){
+    if(this.procBusy){ if(!rest) this.procAgain=sid; return; }
+    const up=!!(UPLOAD.url && CONSENT[sid]===true), stamp=sid.slice(5);
+    const show=h=>{ const m=$('#upMsg'); if(!rest && m && this.selfView===sid) m.innerHTML=h; };
+    const conds=SELF_CONDS.filter(c=>{ const r=REC[recId(sid,c)]; return r&&r.phone; });
+    const abort=rest? ()=>cap.running && (cap.state==='calib'||cap.state==='countdown'||cap.state==='recording') : null;
+    this.procBusy=true; let bad='';
+    try{
+      if(up){ const jobs=[];
+        for(const c of conds){ const r=REC[recId(sid,c)], u=r.phone.up||{};
+          if(r.phone.hasVideo && !u.video) jobs.push({r,k:'video',get:async()=>{ const b=await getVideo(r.id); return b&&new File([b],`呼吸_${stamp}_${CSHORT[c]}_原始.${/mp4/.test(b.type)?'mp4':'webm'}`,{type:b.type||'video/mp4'}); }});
+          if(!u.cap) jobs.push({r,k:'cap',get:async()=>{ const d=await IDB.get('blobs',r.id+'_cap'); return d&&new File([JSON.stringify(d)],`呼吸_${stamp}_${CSHORT[c]}_曲線資料.json`,{type:'application/json'}); }}); }
+        let tot=0, sent=0; for(const j of jobs){ j.f=await j.get(); if(j.f) tot+=j.f.size; }
+        for(const j of jobs){ if(!j.f) continue;
+          await uploadFile(sid,j.f,q=>show(`正在上傳影片 ${Math.round((sent+q*j.f.size)/tot*100)}%，請不要關閉螢幕或網頁`)); sent+=j.f.size;
+          j.r.phone.up=Object.assign({},j.r.phone.up,{[j.k]:new Date().toISOString()}); await putRec(j.r); }
+        if(!rest){ await uploadFile(sid,new File([this.csvText(sid)],`呼吸_${stamp}_數據.csv`,{type:'text/csv'}));
+          try{ const L=this.csvRows(sid); await upPost({op:'rows', folder:sid, header:L[0], rows:L.slice(1)}); }
+          catch(e){ bad+=`<span class="msg-bad">試算表沒有寫入：${escapeHtml(e&&e.message||String(e))}。</span>`; } } }
+      for(const c of conds){ const r=REC[recId(sid,c)]; if(!r.phone.hasVideo) continue;
+        if(up && r.phone.up && r.phone.up.trail) continue;
+        if(!up && await getTrail(r.id)) continue;
+        if(abort && abort()) break;
+        try{ const out=await ensureTrail(r.id, CSHORT[c], q=>show(`正在製作${CSHORT[c]}的呼吸軌跡 ${Math.round(q*100)}%，請不要關閉螢幕或網頁`), abort);
+          if(up){ await uploadFile(sid,new File([out],`呼吸_${stamp}_${CSHORT[c]}_呼吸軌跡.${/mp4/.test(out.type)?'mp4':'webm'}`,{type:out.type||'video/mp4'}),q=>show(`正在上傳${CSHORT[c]}的呼吸軌跡 ${Math.round(q*100)}%`));
+            r.phone.up=Object.assign({},r.phone.up,{trail:new Date().toISOString()}); await putRec(r); } }
+        catch(e){ if(abort && abort()) break; bad+=`<span class="msg-bad">${CSHORT[c]}的呼吸軌跡沒有做成：${escapeHtml(e&&e.message||String(e))}。</span>`; } }
+      const miss=conds.filter(c=>!REC[recId(sid,c)].phone.hasVideo);
+      show((up?'<span class="msg-ok">影片、數據和呼吸軌跡都已上傳到專題小組的雲端資料夾。</span>':'<span class="msg-ok">呼吸軌跡做好了，按「查看軌跡」就能看。</span>')
+        +(miss.length?`<span class="msg-bad">${miss.map(c=>CSHORT[c]).join('、')}沒有影片${REC[recId(sid,miss[0])].phone.videoErr?'：'+escapeHtml(REC[recId(sid,miss[0])].phone.videoErr):''}。</span>`:'')+bad);
+    }catch(e){ if(!rest){ show(`<span class="msg-bad">上傳沒有完成：${escapeHtml(e&&e.message||String(e))}。</span><button class="linkbtn" id="upRetry" type="button">再試一次</button>`);
+      const b=$('#upRetry'); if(b) b.onclick=()=>this.autoUpload(sid); } }
+    this.procBusy=false;
+    if(this.procAgain){ const n=this.procAgain; this.procAgain=null; this.autoUpload(n); }
   },
   selfSessions(){ const m={}; for(const r of Object.values(REC)) if(/^self-/.test(r.subj||'') && r.phone) (m[r.subj]=m[r.subj]||{})[r.cond]=r; return Object.entries(m).sort((x,y)=>y[0].localeCompare(x[0])); },
   selfDate(sid){ const t=sid.slice(5); return `${+t.slice(4,6)} 月 ${+t.slice(6,8)} 日 ${t.slice(8,10)}:${t.slice(10,12)}`; },
@@ -3388,30 +3447,31 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       ${ch===null?'<p class="small res-up" style="margin:0 0 8px">肚子被手臂擋住，這次量不到胸口和肚子的比例和同步；下次手垂在身體兩側再測。</p>':''}
       ${ch!==null?`<div class="split res-split" role="img" aria-label="胸口 ${ch}%，肚子 ${100-ch}%"><i style="width:${ch}%;background:var(--chest-c)"></i><i style="width:${100-ch}%;background:var(--belly-c)"></i></div>`:''}
       <table class="cmp res-cmp"><tr><th>三段比較</th><th>次／分</th><th>胸口</th><th>時間差</th></tr>${SELF_CONDS.map(c=>{ const q=C[c]&&(C[c].p2||C[c]); return `<tr><td>${CSHORT[c]}</td><td>${q?fmt(q.rr,0):'—'}</td><td>${q&&isF(q.rcPct)?fmt(q.rcPct,0)+'%':'—'}</td><td>${q?fmt(q.phase,0)+'°':'—'}</td></tr>`; }).join('')}</table>
-      <div class="res-tools"><button class="btn" id="selfVid" type="button">看影片和呼吸軌跡</button><button class="btn" id="selfDl" type="button">存檔</button><button class="btn" id="selfWhy2" type="button">數字怎麼看</button></div>
-      ${UPLOAD.url&&CONSENT[sid]===true?'<p class="small res-up" id="upMsg">準備上傳…</p>':''}
+      <div class="res-tools"><button class="btn" id="selfVid" type="button">查看軌跡</button><button class="btn" id="selfDl" type="button">存檔</button><button class="btn" id="selfWhy2" type="button">數字怎麼看</button></div>
+      <p class="small res-up" id="upMsg">${UPLOAD.url&&CONSENT[sid]===true?'準備上傳…':'正在準備呼吸軌跡…'}</p>
       <p class="small res-note">描述胸廓動作，不是診斷。</p>
       <div class="self-acts"><button class="btn big" id="selfHome">回首頁</button><button class="btn primary big" id="selfAgain">再測一次</button></div>`;
     $('#selfAgain').onclick=()=>this.startSelf();
     $('#selfHome').onclick=()=>{ location.hash=''; };
     $('#selfDl').onclick=()=>this.selfDownloads(sid);
     // 看影片：每段可以切換「原始錄影／呼吸軌跡」；呼吸軌跡第一次看要在手機上做約 1 分鐘（2026-12-16 使用者：受測者想看自己的呼吸軌跡）
-    $('#selfVid').onclick=async()=>{ showInfo('看影片','<p class="small">讀取中…</p>'); const body=$('#infoPopBody'), parts=[], urls={};
+    $('#selfVid').onclick=async()=>{ showInfo('查看軌跡','<p class="small">讀取中…</p>'); const body=$('#infoPopBody'), parts=[], urls={};
       for(const c of SELF_CONDS){ const r=REC[recId(sid,c)]; if(!r||!r.phone) continue; const b=await getVideo(r.id);
         if(b) urls[c]=URL.createObjectURL(b);
         parts.push(`<h4 style="margin:12px 0 6px">${CSHORT[c]}</h4>`+(b?`<div class="seg" role="group" aria-label="${CSHORT[c]}影片" style="display:flex;gap:6px;margin-bottom:6px"><button class="btn primary" type="button" data-vw="raw" data-c="${c}">原始錄影</button><button class="btn" type="button" data-vw="trail" data-c="${c}">呼吸軌跡</button></div><video id="vw_${c}" class="cnt-video" controls playsinline preload="metadata" src="${urls[c]}" style="width:100%;max-height:42dvh;border-radius:8px;background:#000"></video><p class="small" id="vwm_${c}" style="margin:4px 0 0"></p>`:`<p class="small">沒有影片${r.phone.videoErr?'：'+escapeHtml(r.phone.videoErr):''}</p>`)); }
       body.innerHTML=(parts.join('')||'<p>這次沒有影片。</p>')+(parts.length?'<p class="small" style="margin-top:10px">呼吸軌跡：紅線是胸口、藍線是肚子的量測位置；黃色殘影是胸口到肚子前緣最近 5 秒的位置，前後的起伏放大 12 倍才看得出來。下面的曲線是胸口和肚子一呼一吸的起伏。</p>':'');
-      let busy=false;
-      body.querySelectorAll('[data-vw]').forEach(btn=>btn.onclick=async()=>{ const c=btn.dataset.c, id=recId(sid,c), v=$('#vw_'+c), m=$('#vwm_'+c), pair=body.querySelectorAll(`[data-c="${c}"]`);
+      body.querySelectorAll('[data-vw]').forEach(btn=>btn.onclick=async(ev)=>{ const c=btn.dataset.c, id=recId(sid,c), v=$('#vw_'+c), m=$('#vwm_'+c), pair=body.querySelectorAll(`[data-c="${c}"]`);
         const pick=k=>pair.forEach(x=>x.classList.toggle('primary',x.dataset.vw===k));
         if(btn.dataset.vw==='raw'){ v.src=urls[c]; pick('raw'); m.textContent=''; return; }
-        if(!TRAIL_MEM[id]){ if(busy||this.uploading){ m.textContent=this.uploading?'正在上傳，上傳時也會做呼吸軌跡，等上傳完再按一次。':'另一段正在做，等它做完再按。'; return; }
-          busy=true; btn.disabled=true;
-          try{ TRAIL_MEM[id]=await trailVideo(id, CSHORT[c], q=>{ m.textContent=`做呼吸軌跡 ${Math.round(q*100)}%，大約 1 分鐘，請不要切換畫面`; }); }
-          catch(e){ m.innerHTML='<span class="msg-bad">做不出呼吸軌跡：'+escapeHtml(e&&e.message||String(e))+'</span>'; busy=false; btn.disabled=false; return; }
-          busy=false; btn.disabled=false; }
-        if(!urls['t'+c]) urls['t'+c]=URL.createObjectURL(TRAIL_MEM[id]);
-        v.src=urls['t'+c]; pick('trail'); m.textContent=''; v.play().catch(()=>{}); });
+        let tb=await getTrail(id);
+        if(!tb){ btn.disabled=true; m.textContent= TRAIL_JOB&&TRAIL_JOB.id!==id ? '前一段的呼吸軌跡還在做，做完就接著做這段…' : '正在做呼吸軌跡，大約 1 分鐘，請不要切換畫面…';
+          try{ tb=await ensureTrail(id, CSHORT[c], q=>{ m.textContent=`正在做呼吸軌跡 ${Math.round(q*100)}%，請不要切換畫面`; }); }
+          catch(e){ m.innerHTML='<span class="msg-bad">做不出呼吸軌跡：'+escapeHtml(e&&e.message||String(e))+'</span>'; btn.disabled=false; return; }
+          btn.disabled=false; }
+        if(!urls['t'+c]) urls['t'+c]=URL.createObjectURL(tb);
+        v.src=urls['t'+c]; pick('trail'); m.textContent=''; if(ev&&ev.isTrusted) v.play().catch(()=>{}); });
+      // 「查看軌跡」：已經做好的段落直接顯示呼吸軌跡
+      for(const c of SELF_CONDS){ const r=REC[recId(sid,c)]; if(!r||!r.phone) continue; getTrail(r.id).then(t=>{ const bt=body.querySelector(`[data-vw="trail"][data-c="${c}"]`); if(t&&bt) bt.click(); }); }
     };
     this.autoUpload(sid);
     $('#selfWhy2').onclick=()=>{ showInfo('數字怎麼看',`<ul>
@@ -3618,8 +3678,9 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     this.bindBackup2();
   },
   csvText(sid){ return '\ufeff'+this.csvRows(sid).map(x=>x.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'); },
-  csvRows(sid){ { const L=[['受測者','年齡','身高','體重','條件','手機呼吸頻率','手機相位角','手機相位角_交互相關','有效畫面_%','胸廓位移占比_%','IMU呼吸頻率','IMU相位角','人工計數1','人工計數2','人工呼吸頻率','操作者','錄影時間','來源','分析秒數','劍突_%','肋骨邊緣_%','肚臍_%','個人分區_胸廓位移占比_%','個人分區_相位角']];
-      Object.values(REC).filter(r=>(r.phone||r.count)&&(!sid||r.subj===sid)).sort((a,b)=>a.id.localeCompare(b.id)).forEach(r=>{ const p=r.phone||{}, b=r.belt||{}, c=r.count||{}; const si=SUBJ_INFO[r.subj]||{}; L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],p.rr??'',p.phase??'',p.phaseX??'',p.okPct??'',p.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?(p.hasVideo?'網站錄影（有影片）':'網站錄影（沒有影片'+(p.videoErr?'：'+p.videoErr:'')+'）'):''),p.winSec??'',p.calib?+(p.calib.fx*100).toFixed(1):'',p.calib?+(p.calib.fm*100).toFixed(1):'',p.calib&&isF(p.calib.fn)?+(p.calib.fn*100).toFixed(1):'',p.p2?p.p2.rcPct??'':'',p.p2?p.p2.phase??'':'']); });
+  csvRows(sid){ { const L=[['受測者','年齡','身高','體重','條件','手機呼吸頻率','手機相位角','手機相位角_交互相關','有效畫面_%','胸廓位移占比_%','IMU呼吸頻率','IMU相位角','人工計數1','人工計數2','人工呼吸頻率','操作者','錄影時間','來源','分析秒數','劍突_%','肋骨邊緣_%','肚臍_%','個人分區_胸廓位移占比_%','個人分區_相位角','量測線','固定分區_呼吸頻率','固定分區_胸廓位移占比_%','固定分區_相位角']];
+      Object.values(REC).filter(r=>(r.phone||r.count)&&(!sid||r.subj===sid)).sort((a,b)=>a.id.localeCompare(b.id)).forEach(r=>{ const p=r.phone||{}, b=r.belt||{}, c=r.count||{}; const si=SUBJ_INFO[r.subj]||{}; const m=p.p2||p;   // 2026-12-16：結果頁、CSV、試算表、軌跡影片都用同一組數字（有找位置就用個人分區）
+      L.push([r.subj,si.age??'',si.height??'',si.weight??'',CSHORT[r.cond],m.rr??'',m.phase??'',p.phaseX??'',p.okPct??'',m.rcPct??'',b.rr??'',b.phase??'',c.c1?c.c1.n:'',c.c2?c.c2.n:'',isF(manualRR(r))?manualRR(r):'',p.op||'',p.startedAt||'',p.imported?'預錄匯入：'+(p.file||''):(r.phone?(p.hasVideo?'網站錄影（有影片）':'網站錄影（沒有影片'+(p.videoErr?'：'+p.videoErr:'')+'）'):''),p.winSec??'',p.calib?+(p.calib.fx*100).toFixed(1):'',p.calib?+(p.calib.fm*100).toFixed(1):'',p.calib&&isF(p.calib.fn)?+(p.calib.fn*100).toFixed(1):'',p.p2?p.p2.rcPct??'':'',p.p2?p.p2.phase??'':'',p.p2?'個人分區（找位置）':'固定分區',p.rr??'',p.rcPct??'',p.phase??'']); });
       if(!USE_IMU) L.forEach((row,i)=>{ L[i]=row.filter((_,j)=>j!==10&&j!==11); });
       return L; }
   },
