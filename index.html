@@ -981,7 +981,7 @@ body.fit .pop-in h3{font-size:var(--t3)}
     </details>
   </section>
 </main>
-<footer class="foot"><span>胸廓生物力學評估與訓練輔助工具，不是診斷工具。</span></footer>
+<footer class="foot"><span>這是胸廓動作的描述，不是診斷工具。</span></footer>
 
 <script type="module">
 // ===================== 設定 =====================
@@ -3441,6 +3441,8 @@ $('#bSave').onclick=async()=>{ const t=EXP.target, B=EXP.B, r=B.res; if(!t||!r||
 loadRecs().then(()=>{ EXP.onMode(curMode); });
 
 window.addEventListener('hashchange',()=>setMode(location.hash.slice(1)));
+// 重新整理時，錄影頁的進度已經不在了，直接回首頁（2026-12-16 使用者回饋：重新整理會跑到空白的錄影頁）
+if(location.hash==='#cap'){ try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; } }
 setMode(location.hash.slice(1));
 if(!IS_MOBILE && IS_LOCAL) openPhonePreview();
 function openPhonePreview(){
