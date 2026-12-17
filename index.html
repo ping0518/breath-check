@@ -703,9 +703,9 @@ body.fit.self-cap .rec-title,body.fit .self-top~.rec-title{font-size:clamp(24px,
         <text x="340" y="174" text-anchor="end" class="hp-lab" fill="var(--belly-c)">肚子</text>
       </svg>
     </figure>
-    <div class="home-plan2" aria-label="流程約 10 分鐘：休息 2 分鐘，錄自然呼吸 1 分鐘，休息 1 分鐘，錄慢呼吸 1 分鐘，休息 1 分鐘，錄快呼吸 1 分鐘">
-      <div class="hp2-top"><b>約 10 分鐘</b><span><i class="k-rec"></i>錄影 1 分鐘　<i class="k-rest"></i>休息</span></div>
-      <div class="hp2-bar"><span class="rest" style="flex:2"></span><span class="rec">自然</span><span class="rest"></span><span class="rec">慢</span><span class="rest"></span><span class="rec">快</span></div>
+    <div class="home-plan2" aria-label="流程約 9 分鐘：休息 1 分鐘，錄自然呼吸 1 分鐘，休息 1 分鐘，錄慢呼吸 1 分鐘，休息 1 分鐘，錄快呼吸 1 分鐘">
+      <div class="hp2-top"><b>約 9 分鐘</b><span><i class="k-rec"></i>錄影 1 分鐘　<i class="k-rest"></i>休息</span></div>
+      <div class="hp2-bar"><span class="rest"></span><span class="rec">自然</span><span class="rest"></span><span class="rec">慢</span><span class="rest"></span><span class="rec">快</span></div>
       <p class="hp2-note">全程語音帶你做，慢和快兩段跟著高低音呼吸。</p>
     </div>
     <button class="btn primary big home-go" id="selfStart">開始檢測</button>
@@ -1925,6 +1925,29 @@ async function ensureTrail(id,label,onProg,abort){
   const job={id, subs:onProg?[onProg]:[], q:0}; TRAIL_JOB=job;
   job.p=trailVideo(id,label,q=>{ job.q=q; job.subs.forEach(f=>f(q)); },abort).then(async b=>{ await putTrail(id,b); return b; });
   try{ return await job.p; } finally{ if(TRAIL_JOB===job) TRAIL_JOB=null; } }
+let MUXER=null;
+function loadMuxer(){ if(window.Mp4Muxer) return Promise.resolve(window.Mp4Muxer); if(MUXER) return MUXER;
+  MUXER=new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js'; sc.onload=()=>window.Mp4Muxer?ok(window.Mp4Muxer):no(new Error('mux')); sc.onerror=()=>{ MUXER=null; no(new Error('mux')); }; document.head.appendChild(sc); });
+  return MUXER; }
+async function trailFast(v, draw, cv, W, H, lead, dur, abort){
+  if(typeof VideoEncoder==='undefined' || typeof VideoFrame==='undefined' || !v.requestVideoFrameCallback) return null;
+  let cfg=null; for(const codec of ['avc1.640028','avc1.4d0028','avc1.42e028']){ const c={codec, width:W, height:H, bitrate:4e6, framerate:30, avc:{format:'avc'}};
+    try{ const r=await VideoEncoder.isConfigSupported(c); if(r&&r.supported){ cfg=c; break; } }catch(e){} }
+  if(!cfg) return null;
+  const MX=await loadMuxer(), target=new MX.ArrayBufferTarget(), mux=new MX.Muxer({target, video:{codec:'avc', width:W, height:H}, fastStart:'in-memory', firstTimestampBehavior:'offset'});
+  let err=null; const enc=new VideoEncoder({output:(ch,meta)=>mux.addVideoChunk(ch,meta), error:e=>{ err=e; }}); enc.configure(cfg);
+  let last=-1, k=0; v.playbackRate=3;
+  try{ await v.play(); await new Promise((ok,no)=>{ v.onended=()=>ok();
+    const tick=(now,md)=>{ if(abort&&abort()){ no(new Error('先暫停，等一下再接著做')); return; } if(err){ no(err); return; }
+      const t=draw(md&&isF(md.mediaTime)?md.mediaTime:v.currentTime);
+      if(t>=0 && t>last+0.03){ last=t; const fr=new VideoFrame(cv,{timestamp:Math.round(t*1e6), duration:33333}); enc.encode(fr,{keyFrame:k++%60===0}); fr.close(); }
+      if(enc.encodeQueueSize>6 && v.playbackRate>1) v.playbackRate=Math.max(1,v.playbackRate-0.5);   // 手機編不完就放慢
+      if(v.ended||t>=dur){ ok(); return; } v.requestVideoFrameCallback(tick); };
+    v.requestVideoFrameCallback(tick); }); }
+  finally{ v.pause(); v.onended=null; }
+  if(k<dur*8) throw new Error('格數太少');   // 少於每秒 8 格就改用一般做法
+  await enc.flush(); enc.close(); if(err) throw err; mux.finalize();
+  return new Blob([target.buffer],{type:'video/mp4'}); }
 async function trailVideo(id, label, onProg, abort){
   const blob=await getVideo(id), data=await IDB.get('blobs', id+'_cap'), r=REC[id];
   if(!blob||!data) throw new Error('找不到這段的影片或量測資料');
@@ -1940,12 +1963,9 @@ async function trailVideo(id, label, onProg, abort){
   const p=r&&r.phone&&(r.phone.p2||r.phone)||{}, head=`${label}　${fmt(p.rr,1)} 次／分　相位角 ${fmt(p.phase,0)}°　胸口 ${fmt(p.rcPct,0)}%`;
   const px=12*u, pw=OW-24*u, top=VH+40*u, ph=PH-56*u, yR=top+ph*0.27, yA=top+ph*0.75, X=i=>px+i/(n-1)*pw;
   const curve=(arr,y0,col,w,upto)=>{ g.strokeStyle=col; g.lineWidth=w; g.beginPath(); for(let i=0;i<=upto;i++){ const x=X(i), y=y0-arr[i]/M*ph*0.22; i?g.lineTo(x,y):g.moveTo(x,y); } g.stroke(); };
-  const stream=cv.captureStream(30), mime=pickMime(), chunks=[];
-  const mr=new MediaRecorder(stream, Object.assign({videoBitsPerSecond:4e6}, mime?{mimeType:mime}:{})); mr.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
-  const done=new Promise(ok=>{ mr.onstop=ok; });
   v.currentTime=lead; await new Promise(ok=>{ v.onseeked=ok; setTimeout(ok,1500); });
-  const draw=()=>{
-    const t=v.currentTime-lead, i=Math.max(0,Math.min(n-1,Math.round(t*fps))), f=data.frames[i];
+  const draw=(mt)=>{
+    const t=(isF(mt)?mt:v.currentTime)-lead, i=Math.max(0,Math.min(n-1,Math.round(t*fps))), f=data.frames[i];
     g.fillStyle=PAPER; g.fillRect(0,0,OW,OH); g.drawImage(v,0,0,OW,VH);
     if(f&&f.ok){ const ad=(f.geo&&f.geo.antDir)||1; K.forEach(k=>{ const q=(f.r2&&f.r2[k])||(f.r&&f.r[k]); if(!q||!q.C||!isF(q.ant)||!isF(q.post)) return; const col=k==='ab'?BLUE:RED;
       const x1=(q.C.x+ad*q.ant)*kx, x2=(q.C.x-ad*q.post)*kx, y=q.C.y*ky; g.strokeStyle=col; g.lineWidth=4*u; g.beginPath(); g.moveTo(x2,y); g.lineTo(x1,y); g.stroke();
@@ -1964,6 +1984,13 @@ async function trailVideo(id, label, onProg, abort){
     onProg&&onProg(Math.min(1,Math.max(0,t)/(n/fps)));
     return t;
   };
+  // 快速版（2026-12-16 使用者：軌跡影片做太慢）：影片用 3 倍速播放，每一格直接編碼成 MP4，時間戳記照原本的時間，做出來的影片還是正常速度
+  if(!window.__slowTrail){ try{ const b=await trailFast(v, draw, cv, OW, OH, lead, n/fps, abort); if(b){ URL.revokeObjectURL(v.src); return b; } }
+    catch(e){ if(/先暫停/.test(e.message||'')){ URL.revokeObjectURL(v.src); throw e; } console.warn('trailFast', e); }
+    v.pause(); v.playbackRate=1; v.currentTime=lead; await new Promise(ok=>{ v.onseeked=ok; setTimeout(ok,1500); }); }
+  const stream=cv.captureStream(30), mime=pickMime(), chunks=[];
+  const mr=new MediaRecorder(stream, Object.assign({videoBitsPerSecond:4e6}, mime?{mimeType:mime}:{})); mr.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+  const done=new Promise(ok=>{ mr.onstop=ok; });
   draw(); mr.start(500); await v.play();
   let stopped=false;
   try{ await new Promise((ok,no)=>{ const tick=()=>{ if(abort&&abort()){ no(new Error('先暫停，等一下再接著做')); return; } const t=draw(); if(v.ended||t>=n/fps){ ok(); return; } v.requestVideoFrameCallback?v.requestVideoFrameCallback(tick):requestAnimationFrame(tick); }; tick(); }); }
@@ -2466,10 +2493,18 @@ const TTS_RATE=0.85; let ttsVoice=null;
 function pickVoice(){ try{ const vs=speechSynthesis.getVoices().filter(v=>/zh[-_]TW/i.test(v.lang)); if(!vs.length) return; ttsVoice=vs.find(v=>/enhanced|premium|增強|高品質|natural/i.test(v.name))||vs.find(v=>v.default)||vs[0]; }catch(e){} }
 if(window.speechSynthesis){ pickVoice(); try{ speechSynthesis.addEventListener('voiceschanged',pickVoice); }catch(e){} }
 // 記下語音什麼時候真的講完：iPhone 有時不回報講完，就用字數估計（每字約 0.3 秒），最多多等 3 秒（2026-12-16 使用者：講解還沒完就開始倒數、有時一分鐘沒聲音）
-const TTS={gen:0, est:0, end:0, hold:0};
-function ttsBusy(){ const n=performance.now(); return n<TTS.end && n<TTS.est+3000; }
+const TTS={gen:0, est:0, end:0, hold:0, q:[], pumpT:0};
+function ttsBusy(){ const n=performance.now(); return (TTS.q&&TTS.q.length>0) || (n<TTS.end && n<TTS.est+3000); }
+// 2026-12-16 使用者：每句話之間停一秒，前一句還沒講完就不要講下一句（「開始憋氣」被「四三二一」蓋掉）。
+// 一般的話排隊：前一句講完、安靜 1 秒才講；只有憋氣倒數的數字（imm）照時間講（本專題規定）
+function ttsStop(){ TTS.q=[]; TTS.gen++; try{ speechSynthesis.cancel(); }catch(e){} }
+function ttsPump(){ if(TTS.pumpT) return; TTS.pumpT=setInterval(()=>{ if(!TTS.q.length){ clearInterval(TTS.pumpT); TTS.pumpT=0; return; }
+  const n=performance.now(); if(n>=TTS.hold && !(n<TTS.end && n<TTS.est+3000) && n-Math.min(TTS.end,TTS.est+3000)>=1000) ttsNow(TTS.q.shift()); },150); }
 function ttsQuiet(ms){ const n=performance.now(); return !ttsBusy() && n-Math.min(TTS.end,TTS.est+3000)>=ms; }
-function tts(t){ if(!window.speechSynthesis) return;
+function tts(t,imm){ if(!window.speechSynthesis) return;
+  if(!imm){ TTS.q=TTS.q||[]; TTS.q.push(t); if(TTS.q.length>3) TTS.q.shift(); ttsPump(); return; }
+  ttsNow(t); }
+function ttsNow(t){
   const wait=TTS.hold-performance.now(); if(wait>0){ const g=TTS.gen; setTimeout(()=>{ if(g===TTS.gen) tts(t); },wait); return; }   // 錄完先安靜一下再說話
   // iPhone：剛 cancel 就馬上 speak，新的話有時會被吃掉，之後整個沒聲音（2026-12-16 重錄時沒聲音）。有在講才 cancel，並等一下再講
   try{ const busy=speechSynthesis.speaking||speechSynthesis.pending; if(busy) speechSynthesis.cancel(); try{ speechSynthesis.resume(); }catch(e){} const g=++TTS.gen, parts=(String(t).match(/[^。！？]+[。！？]?/g)||[]).map(x=>x.trim()).filter(Boolean);
@@ -2483,9 +2518,9 @@ function say(t){ tts(t); }
 function showInfo(title,html){ $('#infoPopT').textContent=title; $('#infoPopBody').innerHTML=html; $('#infoPop').hidden=false; $('#infoPopClose').focus(); }
 function hideInfo(){ $('#infoPop').hidden=true; }
 function fitMode(){ const m=curMode, on= m==='home'||m==='self'||(m==='cap'&&window.EXP&&((EXP.rec&&EXP.rec.self)||(EXP.preset&&EXP.preset.self))); document.body.classList.toggle('fit', !!on && IS_MOBILE); document.body.classList.toggle('self-cap', m==='cap' && !!(window.EXP&&((EXP.rec&&EXP.rec.self)||(EXP.preset&&EXP.preset.self)))); const q=$('#capQuit'); if(q) q.textContent= (window.EXP&&EXP.rec&&EXP.rec.self) ? '結束檢測' : '停止並回到上一步'; }
-function speak(t){
+function speak(t,imm){
   if(!$('#capVoice') || !$('#capVoice').checked || !window.speechSynthesis) return;
-  tts(t);
+  tts(t,imm);
 }
 function setStepper(s){
   document.querySelectorAll('#capSteps li').forEach(li=>{
@@ -2758,7 +2793,7 @@ function capState(allOk, fr, now, items){
     const person=!!cap.sm, say1=(t,k)=>{ if(!auto) return; speak(t); ps.lastSay=now; if(k){ ps.said[k]=now; } };
     if(allOk){ ps.badSince=null;
       if(cap.okSince===null){ cap.okSince=now; ps.okSaid=false; }
-      if(!ps.okSaid && !talking && now-cap.okSince>800){ ps.okSaid=true; say1(cap.lead&&!calibNeeded()?'位置可以了，不要動。開始後先憋氣，我會從五數到一。':'位置可以了，先不要動。'); }
+      if(!ps.okSaid && !talking && now-cap.okSince>800){ ps.okSaid=true; say1(cap.lead&&!calibNeeded()?'位置可以了，不要動。開始後先憋氣，我會數三、二、一。':'位置可以了，先不要動。'); }
       const left=3-(now-cap.okSince)/1000;
       if(auto){ $('#capBanner').textContent= left>0?`條件符合，${left.toFixed(1)} 秒後開始…`:'條件符合，等語音講完就開始';
         if(left<=0 && ps.okSaid && ttsQuiet(1500)){ if(calibNeeded()){ cap.state='calib'; cap.cal={step:1,t0:now,buf:[],msg:'找位置 1／3：手指沿胸骨往下，按住劍突（最下面尖尖的地方），停 3 秒'}; speak('錄之前，要找三個位置。第一個：用靠近鏡頭那隻手，手指沿著胸骨往下摸，摸到最下面尖尖的地方，這裡是劍突。按著不要動，三秒。'); } else capBeginCountdown(); } }
@@ -2785,12 +2820,15 @@ function capState(allOk, fr, now, items){
     const t=(now-cap.recStart)/1000, L=cap.lead||0, tt=t-L;   // tt：扣掉對時段後的分析時間
     cap.frames.push(fr && fr.ok ? Object.assign({},fr,{t}) : {t, ok:false});
     if(!L && !cap.cues.metro){ cap.cues.metro=1; const b=condBpm(); if(b) metroStart(b); }   // 組員模式（沒有憋氣對時）一開始就放節拍
-    if(L && t<SYNC_HOLD){ $('#capBanner').textContent=`● 憋氣，還有 ${Math.ceil(SYNC_HOLD-t)} 秒`; const k=Math.floor(t); if(k>=1 && !cap.cues['h'+k]){ cap.cues['h'+k]=1; speak(['','四','三','二','一'][k]); } }
-    else if(L && t<L){
+    if(L && !cap.cues.holdEnd){   // 「開始憋氣」講完停 1 秒，再數三、二、一，數完才放鬆（約 5 秒）
+      const c=cap.cues; if(!c.h3 && t>=1 && ttsQuiet(1000)){ c.h3=now; speak('三',true); } else if(c.h3 && !c.h2 && now-c.h3>=1000){ c.h2=now; speak('二',true); } else if(c.h2 && !c.h1 && now-c.h2>=1000){ c.h1=now; speak('一',true); } else if(c.h1 && now-c.h1>=1000) c.holdEnd=now;
+      if(!c.h3 && t>6) { c.h3=now; speak('三',true); }   // 語音卡住時也照樣數
+      $('#capBanner').textContent='● 憋氣'+(c.h1?'：一':c.h2?'：二':c.h3?'：三':''); }
+    else if(L && t<cap.lead){
       // 2026-12-16 使用者：不要一邊講一邊錄。憋氣完先講完怎麼呼吸，講完才開始；慢、快呼吸講完才放節拍，第一個呼吸當練習不分析（本專題規定）
       const bp=condBpm();
       if(!cap.cues.breathe){ cap.cues.breathe=1; cap.cues.brT=now; cap.lead=99; speak(bp?'好，放鬆。接下來跟著聲音呼吸：聽到高音吸氣，聽到低音吐氣。好，開始。':'好，放鬆。'+condSay()+'好，開始。'); }
-      if(!cap.cues.go && (ttsQuiet(bp?500:800) || now-cap.cues.brT>20000)){ cap.cues.go=1; if(bp){ metroStart(bp); cap.lead=+(t+60/bp).toFixed(2); } else cap.lead=+t.toFixed(2); }
+      if(!cap.cues.go && (ttsQuiet(1000) || now-cap.cues.brT>25000)){ cap.cues.go=1; if(bp){ metroStart(bp); cap.lead=+(t+60/bp).toFixed(2); } else cap.lead=+t.toFixed(2); }
       $('#capBanner').textContent='● 準備：'+condSay(); }
     else if(!allOk){ cap.badSince = cap.badSince ?? now; if(now-cap.badSince>2000){ $('#capBanner').textContent='⚠ 受測者姿勢或位置跑掉，請回到標記並保持不動'; if(!cap.cues.warned){ speak('坐回原來的位置，不要動。'); cap.cues.warned=now; } } }
     else { cap.badSince=null; $('#capBanner').textContent='● 錄影中：'+condSay(); if(cap.cues.warned && now-cap.cues.warned>8000) cap.cues.warned=0; }
@@ -2813,7 +2851,7 @@ function capBigUpd(items, allOk, now){
   else if(cap.state==='align'){ if(allOk){ k='ok'; h='很好，不要動'; } else { k='warn'; const f=items.find(i=>i.block&&!i.ok); h= f ? (BIG_SHORT[f.label] || (/^手機水平/.test(f.label)?'手機沒有放正':f.label)) : '調整姿勢'; } }
   else if(cap.state==='countdown'){ k='ok'; h='準備開始'; }
   else if(cap.state==='recording'){ const t=(now-cap.recStart)/1000, L=cap.lead||0, tt=t-L, left=Math.max(0,Math.ceil(CAP_DUR-Math.max(0,tt)));
-    if(L && t<SYNC_HOLD){ k='hold'; h='憋氣 <small>'+Math.ceil(SYNC_HOLD-t)+'</small>'; }
+    if(L && !cap.cues.holdEnd){ k='hold'; h='憋氣 <small>'+(cap.cues.h1?1:cap.cues.h2?2:cap.cues.h3?3:'')+'</small>'; }
     else if(cap.badSince && now-cap.badSince>2000){ k='warn'; h='坐回原來的位置'; }
     else { k='rec'; h=escapeHtml(CSHORT[cap.cond]||'錄影中')+' <small>'+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'</small>'; } }
   else if(cap.state==='done'){ k='ok'; h='這段錄好了'; }
@@ -2822,7 +2860,7 @@ function capBigUpd(items, allOk, now){
 function capBeginCountdown(){ cap.state='countdown'; cap.countStart=performance.now(); cap.lastSaid=null; $('#capRecBtn').disabled=true; }
 function capCountdown(now){
   const left=3-Math.floor((now-cap.countStart)/1000);
-  if(left!==cap.lastSaid){ cap.lastSaid=left; if(left>0){ $('#capCount').textContent=left; if(!cap.lead) speak(['','一','二','三'][left]); else if(left===3) speak('準備。'); /* 憋氣版：只說「準備」，避免三二一接著五四三二一 */ } }
+  if(left!==cap.lastSaid){ cap.lastSaid=left; if(left>0){ $('#capCount').textContent=left; if(!cap.lead) speak(['','一','二','三'][left]); else if(left===3) speak('準備憋氣。',true); /* 憋氣版：只說「準備」，避免三二一接著五四三二一 */ } }
   if(now-cap.countStart>=3000){ $('#capCount').textContent=''; capStartRecording(); }
 }
 function pickMime(){
@@ -2841,7 +2879,8 @@ function capStartRecording(){
     }catch(e){ console.warn('MediaRecorder 失敗，僅保存量測資料',e); cap.recorder=null; cap.recErr='這個瀏覽器不能錄影片（'+(e&&e.name||'')+'）'; }
   } else cap.recErr='這個瀏覽器不能錄影片';
   cap.recStart=performance.now(); cap.recWall=new Date(); cap.state='recording';
-  speak(cap.lead ? '開始憋氣。五' : '開始錄了。'+condSay());
+  if(cap.lead) cap.lead=99;   // 憋氣版：講完怎麼呼吸才決定分析從哪裡開始（見 recording 那段）
+  speak(cap.lead ? '開始憋氣。' : '開始錄了。'+condSay(), true);
   $('#capSkip').hidden=true;
 }
 function capStopRecording(){
@@ -2968,7 +3007,7 @@ function capStop(keepUi){
   if(cap.video) cap.video.srcObject=null;
   if(cap.wake){ try{ cap.wake.release(); }catch(e){} cap.wake=null; }
   if(!(window.EXP&&EXP.rec&&EXP.rec.self)) releaseLandmarker();
-  try{ speechSynthesis.cancel(); }catch(e){}
+  ttsStop();
   $('#run').disabled=!Object.keys(files).length; $('#lvStart').disabled=false;
   if(!keepUi){ $('#capShoot').hidden=true; $('#capSetup').hidden=false; $('#capDone').hidden=true; setStepper(0);
     if(CAP_VIEWS.some(v=>cap.rec[v])) { $('#capDone').hidden=false; capFinish(); } }
@@ -3164,13 +3203,13 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
           <ol class="setup-steps"><li>椅子搬到畫面中間那條<b>白色直線</b>上，椅子側面對著手機</li><li>手機要<b>完全直立</b>：右上角的泡泡進到小圓圈、變<b>綠色</b></li><li>好了按下面的按鈕，再去坐下</li></ol>
           <div class="rec-act"><button class="btn primary big" id="setupOk">椅子擺好了，去坐下</button></div>`;
       } else if(r.page==='rest'){
-        const sec=r.redo?60:r.first?120:60;
+        const sec=60;   // 2026-12-16 使用者：第一段前休息也改 1 分鐘（自我檢測；組員研究流程仍是 2 分鐘）
         h=top+`<h2 class="rec-title">${r.redo?'這一段要重錄，先休息':r.first?'坐好，安靜放鬆':'休息一下'}</h2>${r.redo&&r.redoWhy?`<p style="margin:0 0 8px;font-size:18px">${r.redoWhy.includes('rate')?'剛剛的呼吸沒跟上節拍：這次高音吸氣、低音吐氣。':''}${r.redoWhy.includes('belly')?'剛剛肚子被手擋住：這次手垂在身體兩側。':''}</p>`:''}
           <p class="rec-lead">${r.first?'走到椅子坐好，不說話。時間到手機會自動開始錄影。':'下一段：'+escapeHtml(CSHORT[r.cond])+(r.cond==='slow'?'，跟著聲音每分鐘 10 次。':r.cond==='fast'?'，跟著聲音每分鐘 20 次。':'，照平常呼吸。')+'時間到會自動開始。'}</p>
           <div class="rest-paper"><svg viewBox="0 0 320 80" preserveAspectRatio="none" aria-hidden="true"><g class="hp-trace"><path d="M0,40.0 L4,35.7 L8,31.8 L12,28.7 L16,26.7 L20,26.0 L24,26.7 L28,28.7 L32,31.8 L36,35.7 L40,40.0 L44,44.3 L48,48.2 L52,51.3 L56,53.3 L60,54.0 L64,53.3 L68,51.3 L72,48.2 L76,44.3 L80,40.0 L84,35.7 L88,31.8 L92,28.7 L96,26.7 L100,26.0 L104,26.7 L108,28.7 L112,31.8 L116,35.7 L120,40.0 L124,44.3 L128,48.2 L132,51.3 L136,53.3 L140,54.0 L144,53.3 L148,51.3 L152,48.2 L156,44.3 L160,40.0 L164,35.7 L168,31.8 L172,28.7 L176,26.7 L180,26.0 L184,26.7 L188,28.7 L192,31.8 L196,35.7 L200,40.0 L204,44.3 L208,48.2 L212,51.3 L216,53.3 L220,54.0 L224,53.3 L228,51.3 L232,48.2 L236,44.3 L240,40.0 L244,35.7 L248,31.8 L252,28.7 L256,26.7 L260,26.0 L264,26.7 L268,28.7 L272,31.8 L276,35.7 L280,40.0 L284,44.3 L288,48.2 L292,51.3 L296,53.3 L300,54.0 L304,53.3 L308,51.3 L312,48.2 L316,44.3 L320,40.0 L324,35.7 L328,31.8 L332,28.7 L336,26.7 L340,26.0 L344,26.7 L348,28.7 L352,31.8 L356,35.7 L360,40.0 L364,44.3 L368,48.2 L372,51.3 L376,53.3 L380,54.0 L384,53.3 L388,51.3 L392,48.2 L396,44.3 L400,40.0 L404,35.7 L408,31.8 L412,28.7 L416,26.7 L420,26.0 L424,26.7 L428,28.7 L432,31.8 L436,35.7 L440,40.0 L444,44.3 L448,48.2 L452,51.3 L456,53.3 L460,54.0 L464,53.3 L468,51.3 L472,48.2 L476,44.3 L480,40.0 L484,35.7 L488,31.8 L492,28.7 L496,26.7 L500,26.0 L504,26.7 L508,28.7 L512,31.8 L516,35.7 L520,40.0 L524,44.3 L528,48.2 L532,51.3 L536,53.3 L540,54.0 L544,53.3 L548,51.3 L552,48.2 L556,44.3 L560,40.0" fill="none" stroke="var(--accent)" stroke-width="2.4" vector-effect="non-scaling-stroke" opacity=".55"/></g></svg><div class="rec-timer" id="recTimer" aria-live="polite">${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}</div></div>
           <div class="rec-act"><button class="btn big" id="selfQuit">結束檢測</button></div>`;
       } else if(r.page==='cam'){
-        h=top+`<h2 class="rec-title">錄影：${escapeHtml(CSHORT[r.cond])}</h2><p class="rec-lead">按下後回到椅子坐好，手機會用聲音帶你：框線變綠自動倒數，先憋氣 5 秒（語音從五數到一），再錄 60 秒。</p>
+        h=top+`<h2 class="rec-title">錄影：${escapeHtml(CSHORT[r.cond])}</h2><p class="rec-lead">按下後回到椅子坐好，手機會用聲音帶你：框線變綠自動倒數，先憋氣約 5 秒（語音數三、二、一），講完怎麼呼吸再錄 60 秒。</p>
           <div class="rec-act"><button class="btn primary big" id="recStart">打開相機開始</button><button class="btn big" id="selfQuit" style="margin-top:8px;width:100%">結束檢測</button></div>`;
       }
       el.innerHTML=h;
@@ -3190,8 +3229,8 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
             drawLevel(g,w); }
           requestAnimationFrame(loop); }; loop();
         $('#setupOk').onclick=()=>{ enableMotion(); r.page='rest'; this.recRender(); }; }
-      if(r.page==='rest'){ const sec=r.redo?60:r.first?120:60, end=Date.now()+sec*1000, said={};
-        say(r.redo?this.redoSay(r):r.first?'去椅子坐好，右肩對著手機。放輕鬆，休息兩分鐘。時間到了，手機會自己開始錄。':'好，這段錄好了。休息一分鐘。'+(r.cond==='slow'?'下一段是慢呼吸，跟著聲音就好。高的聲音吸氣，低的聲音吐氣。':r.cond==='fast'?'下一段是快呼吸，會快一點。一樣跟著聲音，高的吸氣，低的吐氣。':'下一段，照平常那樣呼吸就好。'));
+      if(r.page==='rest'){ const sec=60, end=Date.now()+sec*1000, said={};
+        say(r.redo?this.redoSay(r):r.first?'去椅子坐好，右肩對著手機。放輕鬆，休息一分鐘。時間到了，手機會自己開始錄。':'好，這段錄好了。休息一分鐘。'+(r.cond==='slow'?'下一段是慢呼吸，跟著聲音就好。高的聲音吸氣，低的聲音吐氣。':r.cond==='fast'?'下一段是快呼吸，會快一點。一樣跟著聲音，高的吸氣，低的吐氣。':'下一段，照平常那樣呼吸就好。'));
         this.restTimer=setInterval(()=>{ const left=Math.max(0,Math.ceil((end-Date.now())/1000)), t=$('#recTimer'); if(!t){ clearInterval(this.restTimer); return; }
           t.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
           const cue={60:'還有一分鐘。',30:'還有三十秒。',10:'再十秒就開始了。',3:'三',2:'二',1:'一'}[left];
@@ -3375,7 +3414,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
   },
   async keepAwake(){ try{ if(navigator.wakeLock && !(this.selfWake&&!this.selfWake.released)) this.selfWake=await navigator.wakeLock.request('screen'); }catch(e){ this.selfWake=null; } },
   releaseAwake(){ try{ this.selfWake&&this.selfWake.release(); }catch(e){} this.selfWake=null; },
-  selfQuit(){ clearInterval(this.restTimer); if(cap.running) capStop(true); try{ speechSynthesis.cancel(); }catch(e){} this.rec=null; releaseLandmarker(); metroStop(); metroOff(); camRelease(); this.releaseAwake(); location.hash=''; setMode(''); },
+  selfQuit(){ clearInterval(this.restTimer); if(cap.running) capStop(true); ttsStop(); this.rec=null; releaseLandmarker(); metroStop(); metroOff(); camRelease(); this.releaseAwake(); location.hash=''; setMode(''); },
   startSelf(){ const d=new Date(), z=n=>String(n).padStart(2,'0');
     const sid=`self-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}${z(d.getHours())}${z(d.getMinutes())}`;
     this.preset={subj:sid, cond:'natural', self:true, first:true, page:UPLOAD.url?'consent':'info'}; if(location.hash==='#cap') this.applyPreset(); else location.hash='cap'; },
@@ -3832,7 +3871,7 @@ function openPhonePreview(){
   sz.onchange=apply; apply();
 }
 
-window.__thorax = {UPLOAD, say, CONSENT:()=>CONSENT, metro, lmReady:()=>!!landmarker, camState:()=>({keep:!!camKeep, live:camLive(camKeep), id:camKeep&&camKeep.id}), EXP, REC, IDB, saveCapture, beltParse, CONDS, condBpm, buildResultCode, showResultCode, metroStart, metroStop, kmPhase, analyzeBreathing, bandpass, live, liveFrame, updateLivePanel, renderLiveSummary, cap, capChecks, resampleCap, capFinish, analyzeView, render};
+window.__thorax = {UPLOAD, say, trailVideo, CONSENT:()=>CONSENT, metro, lmReady:()=>!!landmarker, camState:()=>({keep:!!camKeep, live:camLive(camKeep), id:camKeep&&camKeep.id}), EXP, REC, IDB, saveCapture, beltParse, CONDS, condBpm, buildResultCode, showResultCode, metroStart, metroStop, kmPhase, analyzeBreathing, bandpass, live, liveFrame, updateLivePanel, renderLiveSummary, cap, capChecks, resampleCap, capFinish, analyzeView, render};
 </script>
 </body>
 </html>
