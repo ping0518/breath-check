@@ -623,6 +623,35 @@ body.fit.self-cap .rec-title,body.fit .self-top~.rec-title{font-size:clamp(24px,
 .rest-paper svg{position:absolute;left:0;right:0;bottom:8%;width:100%;height:22%}
 .rest-paper .rec-timer{position:relative;margin:0!important;font-variant-numeric:tabular-nums;font-weight:900}
 .rest-paper .hp-trace{animation-duration:5s}
+
+/* 2026-12-17 使用者參考 JUMPO、Metric、Kinomap：一個畫面一件事、上方細進度條、大標題、底部大膠囊按鈕、次要動作只用文字。只套用在手機自我檢測畫面（body.fit） */
+body.fit main>section.card:not(.off){border:0;border-radius:0;background:var(--bg);padding:4px 6px 0}
+body.fit .appbar{background:var(--bg);border-bottom:0}
+.self-prog{gap:10px}
+.sp-bar{display:flex;gap:6px;width:min(260px,70%);margin:6px auto 2px}
+.sp-bar span{flex:1;height:6px;border-radius:3px;background:color-mix(in srgb,var(--fg) 16%,transparent);overflow:hidden}
+.sp-bar i{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .45s ease}
+@media (prefers-reduced-motion:reduce){.sp-bar i{transition:none}}
+body.fit .self-prog .rec-who{text-align:center;color:var(--muted);font-weight:600}
+body.fit .self-top{justify-content:center}
+body.fit.self-cap .rec-title,body.fit .self-top~.rec-title{font-size:clamp(27px,3.9dvh,34px)}
+body.fit .rec-lead{font-size:16px}
+body.fit .rec-act{border-top:0;background:var(--bg);gap:4px}
+body.fit .rec-act .btn.primary,body.fit .home-go,body.fit #setupOk{border-radius:999px;min-height:58px;font-size:18px;font-weight:800;padding:14px 22px}
+body.fit .rec-act .btn:not(.primary){border:0;background:transparent;color:var(--muted);min-height:44px;font-size:16px;font-weight:700;padding:8px}
+body.fit .rec-act .btn:not(.primary):hover{color:var(--fg);background:transparent}
+body.fit .rec-act .btn.primary:disabled{opacity:1;background:var(--card-2);border-color:var(--card-2);color:var(--muted)}
+body.fit .self-form{gap:14px}
+body.fit .self-form label{gap:8px;font-size:16px}
+body.fit .self-form .inp{background:var(--card-2);border-radius:18px;padding:0 18px 0 4px;min-height:64px}
+body.fit .self-form input{border:0;background:transparent;font-size:26px;font-weight:800;min-height:62px;outline:none}
+body.fit .self-form .inp:focus-within{box-shadow:0 0 0 2px var(--accent)}
+body.fit .self-form .inp i{font-size:17px;text-align:right}
+body.fit .rec-list label{border-radius:16px;padding:12px 14px;background:var(--card-2);border-color:transparent}
+body.fit .rec-list label:has(input:checked){border-color:var(--ok)}
+body.fit .setup-cam,body.fit .prep-fig{border-radius:20px}
+body.self-cap .cap-big{border-radius:999px;min-height:64px}
+body.fit .cap-count{font-size:min(38vw,180px)}
 </style>
 </head>
 <body>
@@ -3159,8 +3188,10 @@ const REC_STEPS=[['info','資料'],['equip','器材'],['setup','架設'],['rest'
 const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, countState:null, rec:null, readySubj:{}, restTimer:null,
   recHead(page){ const r=this.rec||{};
     if(r.self){ const S=SELF_STEPS, pg=(page==='consent'||page==='info'||page==='setup')?'prep':page, k=S.findIndex(x=>x[0]===pg), i=SELF_CONDS.indexOf(r.cond);
-      return `<div class="rec-head"><div class="rec-who">第 ${i+1} 段，共 3 段：${escapeHtml(CSHORT[r.cond]||'')}${r.cond==='slow'?'（每分鐘 10 次）':r.cond==='fast'?'（每分鐘 20 次）':''}</div>
-      <ol class="rec-steps">${S.map((x,j)=>`<li class="${j===k?'on':j<k?'done':''}">${x[1]}</li>`).join('')}</ol></div>`; }
+      // 2026-12-17 使用者參考 Kinomap／Metric：上方一條細進度條（三段，每段依步驟填滿），不再列「準備、放鬆、錄影、結果」四個字
+      const fill=j=>j<i?100:j>i?0:Math.round((Math.max(0,k)+1)/S.length*100);
+      return `<div class="rec-head self-prog"><div class="sp-bar" role="progressbar" aria-label="第 ${i+1} 段，共 3 段，${escapeHtml((S[k]||[])[1]||'')}" aria-valuenow="${i*S.length+k+1}" aria-valuemin="1" aria-valuemax="${3*S.length}">${SELF_CONDS.map((c,j)=>`<span><i style="width:${fill(j)}%"></i></span>`).join('')}</div>
+      <div class="rec-who">第 ${i+1} 段：${escapeHtml(CSHORT[r.cond]||'')}${r.cond==='slow'?'（每分鐘 10 次）':r.cond==='fast'?'（每分鐘 20 次）':''}</div></div>`; }
     const k=REC_STEPS.findIndex(x=>x[0]===page);
     return `<div class="rec-head"><div class="rec-who">${escapeHtml(r.subj||'')}・${escapeHtml(CSHORT[r.cond]||'')}${r.cond==='slow'?'（每分鐘 10 次）':r.cond==='fast'?'（每分鐘 20 次）':''}</div>
       <ol class="rec-steps">${REC_STEPS.map((x,i)=>`<li class="${i===k?'on':i<k?'done':''}">${x[1]}</li>`).join('')}</ol></div>`; },
