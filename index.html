@@ -652,6 +652,13 @@ body.fit .rec-list label:has(input:checked){border-color:var(--ok)}
 body.fit .setup-cam,body.fit .prep-fig{border-radius:20px}
 body.self-cap .cap-big{border-radius:999px;min-height:64px}
 body.fit .cap-count{font-size:min(38vw,180px)}
+
+.demo-fig{display:block;width:100%;height:auto;color:var(--fg)}
+.demo-wrap{display:grid;gap:10px}
+body.fit .demo-wrap{flex:1;min-height:0;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+body.fit .demo-wrap .demo-fig{height:100%;width:100%;min-height:0}
+.cal-fig{position:absolute;left:6px;top:6px;width:min(82%,420px);border-radius:16px;background:color-mix(in srgb,var(--bg) 88%,transparent);color:var(--fg);pointer-events:none}
+.cal-fig .demo-fig rect:first-child{opacity:0}
 </style>
 </head>
 <body>
@@ -841,7 +848,7 @@ body.fit .cap-count{font-size:min(38vw,180px)}
       <div class="cap-instr" id="capInstr"></div>
       <div class="cap-grid">
         <div class="cap-video"><video id="capVideo" playsinline muted></video><canvas id="capOv"></canvas>
-          <div class="cap-banner" id="capBanner"></div><div class="cap-count" id="capCount"></div></div>
+          <div class="cap-banner" id="capBanner"></div><div class="cap-count" id="capCount"></div><div class="cal-fig" id="calFig" hidden></div></div>
         <div class="cap-big" id="capBig" aria-live="polite"></div>
         <div>
           <div class="bar" style="height:10px"><i id="capProg"></i></div>
@@ -2819,6 +2826,7 @@ function drawCapOverlay(fr,P,allOk){
 }
 
 function capState(allOk, fr, now, items){
+  syncCalFig();
   if(cap.state==='calib'){ calibTick(now); return; }
   const box=$('.cap-video');
   box.classList.toggle('ok', allOk && cap.state!=='recording'); box.classList.toggle('rec', cap.state==='recording');
@@ -3183,11 +3191,42 @@ async function saveCapture(R){
 
 // ===================== 實驗模組 =====================
 const PREP_FIG=`<svg class="prep-fig" viewBox="0 0 260 150" role="img" aria-label="從上面往下看：人坐在椅子上臉朝前，手機在人的右手邊約 1.2 公尺，鏡頭對著右側身；手機畫面裡看到的是側面"><rect width="260" height="150" rx="14" fill="currentColor" opacity=".06"/><text x="14" y="22" font-size="12" fill="currentColor" opacity=".6">從上面往下看</text><path d="M65 34 l-5 8 h10 z" fill="currentColor" opacity=".55"/><text x="74" y="42" font-size="11" fill="currentColor" opacity=".6">臉朝前</text><rect x="40" y="62" width="50" height="46" rx="6" fill="currentColor" opacity=".18"/><rect x="49" y="50" width="12" height="34" rx="6" fill="currentColor" opacity=".55"/><rect x="69" y="50" width="12" height="34" rx="6" fill="currentColor" opacity=".55"/><ellipse cx="65" cy="90" rx="26" ry="10" fill="var(--chest-c)"/><circle cx="37" cy="91" r="5" fill="currentColor" opacity=".7"/><circle cx="93" cy="91" r="5" fill="currentColor" opacity=".7"/><circle cx="65" cy="91" r="9" fill="currentColor"/><path d="M61 83 l4 -6 l4 6 z" fill="currentColor"/><line x1="100" y1="91" x2="184" y2="91" stroke="var(--chest-c)" stroke-width="1.5" stroke-dasharray="4 4"/><text x="138" y="84" text-anchor="middle" font-size="12" fill="var(--chest-c)" font-weight="700">鏡頭對著右側身</text><rect x="184" y="80" width="9" height="22" rx="2" fill="var(--belly-c)"/><circle cx="184" cy="85" r="2.2" fill="currentColor"/><line x1="93" y1="116" x2="188" y2="116" stroke="var(--belly-c)" stroke-width="2"/><line x1="93" y1="111" x2="93" y2="121" stroke="var(--belly-c)" stroke-width="2"/><line x1="188" y1="111" x2="188" y2="121" stroke="var(--belly-c)" stroke-width="2"/><text x="140" y="134" text-anchor="middle" font-size="13" fill="var(--belly-c)" font-weight="700">約 1.2 公尺（兩大步）</text><rect x="208" y="26" width="40" height="76" rx="6" fill="none" stroke="currentColor" stroke-width="2" opacity=".7"/><circle cx="223" cy="44" r="6" fill="currentColor"/><path d="M229 42 l3 2 l-3 1.5 z" fill="currentColor"/><path d="M219 51 h8 q3 0 4 4 l1 15 h-14 z" fill="var(--chest-c)"/><rect x="218" y="69" width="22" height="6" rx="3" fill="currentColor" opacity=".7"/><rect x="236" y="69" width="5" height="22" rx="2.5" fill="currentColor" opacity=".7"/><line x1="221" y1="53" x2="222" y2="68" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><text x="228" y="118" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">手機畫面</text><text x="228" y="132" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">是側面</text></svg>`;
+// 2026-12-17 使用者：加示範圖（參考 JUMPO 先示範再做）。坐姿＝側面，人臉朝右（手機在受測者右邊看到的方向）
+const POSE_FIG=`<svg class="demo-fig" viewBox="0 0 320 220" role="img" aria-label="側面坐姿示範：坐直，大腿和地面平行，雙手垂在身體兩側，不放在大腿上，右肩對著手機">
+<rect width="320" height="220" rx="16" fill="currentColor" opacity=".06"/>
+<line x1="20" y1="204" x2="300" y2="204" stroke="currentColor" stroke-width="2" opacity=".35"/>
+<rect x="104" y="150" width="92" height="9" rx="3" fill="currentColor" opacity=".35"/><line x1="112" y1="159" x2="112" y2="204" stroke="currentColor" stroke-width="5" opacity=".35"/><line x1="188" y1="159" x2="188" y2="204" stroke="currentColor" stroke-width="5" opacity=".35"/>
+<rect x="136" y="134" width="98" height="18" rx="9" fill="currentColor" opacity=".55"/><rect x="216" y="140" width="18" height="62" rx="8" fill="currentColor" opacity=".55"/><rect x="214" y="196" width="36" height="9" rx="4" fill="currentColor" opacity=".55"/>
+<rect x="132" y="58" width="38" height="92" rx="16" fill="currentColor" opacity=".55"/>
+<line x1="132" y1="82" x2="190" y2="82" stroke="var(--chest-c)" stroke-width="4" stroke-linecap="round"/><line x1="132" y1="120" x2="190" y2="120" stroke="var(--belly-c)" stroke-width="4" stroke-linecap="round"/>
+<rect x="146" y="46" width="12" height="16" rx="5" fill="currentColor" opacity=".55"/><circle cx="153" cy="34" r="16" fill="currentColor" opacity=".7"/><path d="M168 30 l7 4 l-7 4 z" fill="currentColor" opacity=".7"/>
+<rect x="144" y="64" width="13" height="72" rx="6.5" fill="currentColor" opacity=".9"/>
+<g font-size="13" font-weight="700" fill="currentColor">
+<text x="186" y="34">坐直</text><path d="M184 30 h-10" stroke="currentColor" stroke-width="1.5"/>
+<text x="16" y="96">手垂在兩側</text><text x="16" y="113" font-weight="400" opacity=".75">不放大腿上</text><path d="M96 104 Q122 112 142 128" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="242" y="164">大腿</text><text x="242" y="181" font-weight="400" opacity=".75">和地面平行</text>
+<text x="200" y="78" fill="var(--chest-c)">胸口線</text><text x="200" y="116" fill="var(--belly-c)">肚子線</text>
+</g></svg>`;
+// 三個位置（正面），受測者的右邊在圖的左邊；手機看的是右側身，所以肋骨下緣畫在圖左邊
+function pointsFig(step){ const on=n=>!step||step===n, op=n=>on(n)?1:.25;
+  return `<svg class="demo-fig" viewBox="0 0 320 230" role="img" aria-label="找三個位置：1 劍突，沿胸骨往下最下面尖尖的地方；2 肚臍，從劍突往下摸到肚臍；3 肋骨下緣，從右邊腋下沿身體側邊往下，最下面那根肋骨的邊緣">
+<rect width="320" height="230" rx="16" fill="currentColor" opacity=".06"/>
+<path d="M98 28 Q160 14 222 28 L230 62 Q226 122 216 152 Q212 180 220 214 L100 214 Q108 180 104 152 Q94 122 90 62 Z" fill="currentColor" opacity=".12" stroke="currentColor" stroke-opacity=".35" stroke-width="2"/>
+<line x1="160" y1="40" x2="160" y2="96" stroke="currentColor" stroke-width="7" stroke-linecap="round" opacity=".35"/>
+<path d="M160 100 Q132 110 108 142 M160 100 Q188 110 212 142" fill="none" stroke="currentColor" stroke-width="3" opacity=".4"/>
+<path d="M120 60 Q140 66 156 64 M200 60 Q180 66 164 64 M114 82 Q138 90 156 86 M206 82 Q182 90 164 86" fill="none" stroke="currentColor" stroke-width="2" opacity=".22"/>
+<g opacity="${op(1)}"><path d="M172 46 v44" stroke="var(--chest-c)" stroke-width="2.5" marker-end="url(#dfA1)"/><circle cx="160" cy="101" r="8" fill="var(--chest-c)"/><text x="182" y="106" font-size="15" font-weight="800" fill="var(--chest-c)">1 劍突</text><text x="182" y="122" font-size="11" fill="currentColor" opacity=".8">沿胸骨往下，尖尖的地方</text></g>
+<g opacity="${op(2)}"><path d="M172 112 v52" stroke="var(--belly-c)" stroke-width="2.5" stroke-dasharray="5 4" marker-end="url(#dfA2)"/><circle cx="160" cy="174" r="8" fill="var(--belly-c)"/><text x="182" y="179" font-size="15" font-weight="800" fill="var(--belly-c)">2 肚臍</text><text x="182" y="195" font-size="11" fill="currentColor" opacity=".8">從劍突往下摸</text></g>
+<g opacity="${op(3)}"><path d="M84 56 Q80 100 98 136" fill="none" stroke="var(--c-lc)" stroke-width="2.5" marker-end="url(#dfA3)"/><circle cx="108" cy="143" r="8" fill="var(--c-lc)"/><text x="16" y="168" font-size="15" font-weight="800" fill="var(--c-lc)">3 肋骨下緣</text><text x="16" y="184" font-size="11" fill="currentColor" opacity=".8">右邊腋下沿側邊往下</text><text x="16" y="198" font-size="11" fill="currentColor" opacity=".8">最下面那根肋骨的邊緣</text></g>
+<defs>${[['dfA1','var(--chest-c)'],['dfA2','var(--belly-c)'],['dfA3','var(--c-lc)']].map(([id,c])=>`<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`).join('')}</defs>
+<text x="300" y="20" text-anchor="end" font-size="11" fill="currentColor" opacity=".7">正面看，用右手</text></svg>`; }
+function syncCalFig(){ const el=$('#calFig'); if(!el) return; const st=cap.state==='calib'&&cap.cal?cap.cal.step:0;
+  if(String(st)!==el.dataset.s){ el.dataset.s=String(st); el.hidden=!st; el.innerHTML=st?pointsFig(st):''; } }
 const SELF_CONDS=['natural','slow','fast'], SELF_STEPS=[['prep','準備'],['rest','放鬆'],['cam','錄影'],['done','結果']];
 const REC_STEPS=[['info','資料'],['equip','器材'],['setup','架設'],['rest','休息'],['belt','IMU'],['cam','錄影'],['done','完成']].filter(x=>USE_IMU||x[0]!=='belt');
 const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, countState:null, rec:null, readySubj:{}, restTimer:null,
   recHead(page){ const r=this.rec||{};
-    if(r.self){ const S=SELF_STEPS, pg=(page==='consent'||page==='info'||page==='setup')?'prep':page, k=S.findIndex(x=>x[0]===pg), i=SELF_CONDS.indexOf(r.cond);
+    if(r.self){ const S=SELF_STEPS, pg=(page==='consent'||page==='info'||page==='setup'||page==='demo')?'prep':page, k=S.findIndex(x=>x[0]===pg), i=SELF_CONDS.indexOf(r.cond);
       // 2026-12-17 使用者參考 Kinomap／Metric：上方一條細進度條（三段，每段依步驟填滿），不再列「準備、放鬆、錄影、結果」四個字
       const fill=j=>j<i?100:j>i?0:Math.round((Math.max(0,k)+1)/S.length*100);
       return `<div class="rec-head self-prog"><div class="sp-bar" role="progressbar" aria-label="第 ${i+1} 段，共 3 段，${escapeHtml((S[k]||[])[1]||'')}" aria-valuenow="${i*S.length+k+1}" aria-valuemin="1" aria-valuemax="${3*S.length}">${SELF_CONDS.map((c,j)=>`<span><i style="width:${fill(j)}%"></i></span>`).join('')}</div>
@@ -3235,6 +3274,10 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
           ['坐<b>沒有椅背、扶手</b>的椅子，手<b>垂在兩側</b>，穿<b>貼身素色</b>上衣',''],
           ['手機音量按到<b>最大</b>，按下面「試聽節拍聲」，聽得到高音和低音',''],
         ])+`<button class="btn snd-test" id="sndTest" type="button">試聽節拍聲</button><p class="small" id="sndMsg" style="margin:4px 0 0"></p><div class="rec-act"><button class="btn primary big" id="recNext" disabled>開始，之後全程聽語音</button><button class="linkbtn" id="selfWhy" type="button">為什麼這樣擺</button></div>`;
+      } else if(r.page==='demo'){
+        h=top+`<h2 class="rec-title">先看怎麼坐、怎麼找位置</h2>
+          <div class="demo-wrap">${POSE_FIG}${pointsFig(0)}</div>
+          <div class="rec-act"><button class="btn primary big" id="demoOk">看懂了，下一步</button></div>`;
       } else if(r.page==='setup'){
         // 先看螢幕擺好椅子和手機，再去坐（2026-12-16 使用者：坐下後看不到螢幕，只靠語音一直調很難懂）
         h=top+`<h2 class="rec-title">先看螢幕，把椅子對準中線</h2>
@@ -3254,10 +3297,12 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       el.innerHTML=h;
       const boxes=[...el.querySelectorAll('.rec-list input[type=checkbox]')], nb=$('#recNext');
       if(nb && boxes.length){ const upd=()=>{ nb.disabled=!boxes.every(b=>b.checked); }; boxes.forEach(b=>b.onchange=upd); upd(); }
-      if(nb) nb.onclick=async()=>{ enableMotion(); /* iPhone 量手機角度要在按下按鈕當下取得允許，之後才能提醒手機有沒有仰 */ nb.disabled=true; nb.textContent='準備中…'; await this.selfUnlock(); r.page=r.first?'setup':'rest'; this.recRender(); };
+      if(nb) nb.onclick=async()=>{ enableMotion(); /* iPhone 量手機角度要在按下按鈕當下取得允許，之後才能提醒手機有沒有仰 */ nb.disabled=true; nb.textContent='準備中…'; await this.selfUnlock(); r.page=r.first?'demo':'rest'; this.recRender(); };
       const snd=$('#sndTest'); if(snd) snd.onclick=()=>{ metroTest(); $('#sndMsg').textContent='先高音（吸氣）、再低音（吐氣）。太小聲就按手機側邊的音量鍵調大，再按一次試聽；還是聽不到，檢查是不是開了靜音。'; };
       const why=$('#selfWhy'); if(why) why.onclick=()=>showInfo('為什麼這樣擺',`<ul><li>坐著量比站著準，站著身體會微微晃動（Romano et al., 2021）。</li><li>距離約 1.2 公尺：坐姿相機量呼吸的研究用這個距離（Massaroni et al., 2019）。</li><li>寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）。</li><li>手放在大腿上，前臂會擋住肚子，量不到（本專題預錄試測）。</li><li><b>下胸</b>是劍突到最下面肋骨邊緣之間的一段，這是實驗室把胸壁分成上胸、下胸、肚子三區的方法（Ferrigno et al., 1994；嶺榮娟，2011）。鏡頭對準這一段，胸口和肚子在畫面裡才不會變形；相機會再自動檢查高度（本專題規定）。</li></ul>`);
       const q=$('#selfQuit'); if(q) q.onclick=()=>this.selfQuit();
+      if(r.page==='demo'){ say('先看圖。坐直，大腿和地面平行，手垂在身體兩側，不要放在大腿上。等一下要用右手找三個位置：劍突、肚臍、肋骨下緣。看懂了，按下面的按鈕。');
+        $('#demoOk').onclick=()=>{ r.page='setup'; this.recRender(); }; }
       if(r.page==='setup'){ const v=$('#setupVid'), cv=$('#setupOv');
         say('先站在手機前面看螢幕。把椅子搬到畫面中間那條白色直線上，椅子側面對著手機。手機要完全直立，右上角的泡泡進到小圓圈、變綠色。擺好了，按下面的按鈕，再去坐下。');
         openCam('environment').then(st=>{ v.srcObject=st; v.play().catch(()=>{}); }).catch(()=>{});
@@ -3913,7 +3958,7 @@ function openPhonePreview(){
   sz.onchange=apply; apply();
 }
 
-window.__thorax = {UPLOAD, say, trailVideo, CONSENT:()=>CONSENT, metro, lmReady:()=>!!landmarker, camState:()=>({keep:!!camKeep, live:camLive(camKeep), id:camKeep&&camKeep.id}), EXP, REC, IDB, saveCapture, beltParse, CONDS, condBpm, buildResultCode, showResultCode, metroStart, metroStop, kmPhase, analyzeBreathing, bandpass, live, liveFrame, updateLivePanel, renderLiveSummary, cap, capChecks, resampleCap, capFinish, analyzeView, render};
+window.__thorax = {UPLOAD, say, trailVideo, cap, CONSENT:()=>CONSENT, metro, lmReady:()=>!!landmarker, camState:()=>({keep:!!camKeep, live:camLive(camKeep), id:camKeep&&camKeep.id}), EXP, REC, IDB, saveCapture, beltParse, CONDS, condBpm, buildResultCode, showResultCode, metroStart, metroStop, kmPhase, analyzeBreathing, bandpass, live, liveFrame, updateLivePanel, renderLiveSummary, cap, capChecks, resampleCap, capFinish, analyzeView, render};
 </script>
 </body>
 </html>
