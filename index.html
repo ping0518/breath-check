@@ -1937,7 +1937,15 @@ async function trailFast(v, draw, cv, W, H, lead, dur, abort){
   const MX=await loadMuxer(), target=new MX.ArrayBufferTarget(), mux=new MX.Muxer({target, video:{codec:'avc', width:W, height:H}, fastStart:'in-memory', firstTimestampBehavior:'offset'});
   let err=null; const enc=new VideoEncoder({output:(ch,meta)=>mux.addVideoChunk(ch,meta), error:e=>{ err=e; }}); enc.configure(cfg);
   let last=-1, k=0; v.playbackRate=3;
-  try{ await v.play(); await new Promise((ok,no)=>{ v.onended=()=>ok();
+  // 2026-12-17 手機測試：省電模式下 iPhone 不讓網頁自己播影片（NotAllowedError），三段軌跡都沒做成。播不了就一格一格跳著畫（每秒 15 格），不需要播放
+  let canPlay=!window.__noPlay; if(canPlay){ try{ await v.play(); }catch(e){ canPlay=false; } }
+  if(!canPlay){ v.pause(); v.preload='auto';
+    for(let t=0;t<dur;t+=1/15){ if(abort&&abort()) throw new Error('先暫停，等一下再接著做'); if(err) throw err;
+      await new Promise(ok=>{ const to=setTimeout(ok,1500); v.onseeked=()=>{ clearTimeout(to); ok(); }; v.currentTime=lead+t; });
+      draw(lead+t); const fr=new VideoFrame(cv,{timestamp:Math.round(t*1e6), duration:66667}); enc.encode(fr,{keyFrame:k++%30===0}); fr.close();
+      while(enc.encodeQueueSize>4) await new Promise(r=>setTimeout(r,5)); }
+    await enc.flush(); enc.close(); if(err) throw err; mux.finalize(); return new Blob([target.buffer],{type:'video/mp4'}); }
+  try{ await new Promise((ok,no)=>{ v.onended=()=>ok();
     const tick=(now,md)=>{ if(abort&&abort()){ no(new Error('先暫停，等一下再接著做')); return; } if(err){ no(err); return; }
       const t=draw(md&&isF(md.mediaTime)?md.mediaTime:v.currentTime);
       if(t>=0 && t>last+0.03){ last=t; const fr=new VideoFrame(cv,{timestamp:Math.round(t*1e6), duration:33333}); enc.encode(fr,{keyFrame:k++%60===0}); fr.close(); }
@@ -3505,6 +3513,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
         if(!rest){ await uploadFile(sid,new File([this.csvText(sid)],`呼吸_${stamp}_數據.csv`,{type:'text/csv'}));
           try{ const L=this.csvRows(sid); await upPost({op:'rows', folder:sid, header:L[0], rows:L.slice(1)}); }
           catch(e){ bad+=`<span class="msg-bad">試算表沒有寫入：${escapeHtml(e&&e.message||String(e))}。</span>`; } } }
+      const trBad=[]; let trWhy='';
       for(const c of conds){ const r=REC[recId(sid,c)]; if(!r.phone.hasVideo) continue;
         if(up && r.phone.up && r.phone.up.trail) continue;
         if(!up && await getTrail(r.id)) continue;
@@ -3512,10 +3521,12 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
         try{ const out=await ensureTrail(r.id, CSHORT[c], q=>show(`正在製作${CSHORT[c]}的呼吸軌跡 ${Math.round(q*100)}%，請不要關閉螢幕或網頁`), abort);
           if(up){ await uploadFile(sid,new File([out],`呼吸_${stamp}_${CSHORT[c]}_呼吸軌跡.${/mp4/.test(out.type)?'mp4':'webm'}`,{type:out.type||'video/mp4'}),q=>show(`正在上傳${CSHORT[c]}的呼吸軌跡 ${Math.round(q*100)}%`));
             r.phone.up=Object.assign({},r.phone.up,{trail:new Date().toISOString()}); await putRec(r); } }
-        catch(e){ if(abort && abort()) break; bad+=`<span class="msg-bad">${CSHORT[c]}的呼吸軌跡沒有做成：${escapeHtml(e&&e.message||String(e))}。</span>`; } }
+        catch(e){ if(abort && abort()) break; trBad.push(CSHORT[c]); trWhy=e&&(e.name==='NotAllowedError'||/not allowed/i.test(e.message||''))?'手機不讓網頁自己播放影片（常見於省電模式）。關掉省電模式後按「再做一次」':escapeHtml(e&&e.message||String(e)); } }
       const miss=conds.filter(c=>!REC[recId(sid,c)].phone.hasVideo);
-      show((up?'<span class="msg-ok">影片、數據和呼吸軌跡都已上傳到專題小組的雲端資料夾。</span>':'<span class="msg-ok">呼吸軌跡做好了，按「查看軌跡」就能看。</span>')
+      if(trBad.length) bad+=`<span class="msg-bad">${trBad.join('、')}的呼吸軌跡還沒做好：${trWhy}。</span><button class="linkbtn" id="upRetry" type="button">再做一次</button>`;
+      show((up?`<span class="msg-ok">${trBad.length?'影片和數據已上傳到專題小組的雲端資料夾。':'影片、數據和呼吸軌跡都已上傳到專題小組的雲端資料夾。'}</span>`:trBad.length?'':'<span class="msg-ok">呼吸軌跡做好了，按「查看軌跡」就能看。</span>')
         +(miss.length?`<span class="msg-bad">${miss.map(c=>CSHORT[c]).join('、')}沒有影片${REC[recId(sid,miss[0])].phone.videoErr?'：'+escapeHtml(REC[recId(sid,miss[0])].phone.videoErr):''}。</span>`:'')+bad);
+      { const b=$('#upRetry'); if(b) b.onclick=()=>this.autoUpload(sid); }
     }catch(e){ if(!rest){ show(`<span class="msg-bad">上傳沒有完成：${escapeHtml(e&&e.message||String(e))}。</span><button class="linkbtn" id="upRetry" type="button">再試一次</button>`);
       const b=$('#upRetry'); if(b) b.onclick=()=>this.autoUpload(sid); } }
     this.procBusy=false;
