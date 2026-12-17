@@ -3262,8 +3262,8 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
           if(!isF(v)){ ok=false; m.textContent=''; } else if(v<mn||v>mx){ ok=false; m.textContent=`${l}要在 ${mn}–${mx} ${u}之間`; } else m.textContent=''; } nb2.disabled=!ok; return ok; };
         INFO_RULES.forEach(([k])=>$('#inf_'+k).oninput=chk2); chk2();
         nb2.onclick=async()=>{ if(!chk2()) return; SUBJ_INFO[r.subj]={age:+$('#inf_age').value, height:+$('#inf_height').value, weight:+$('#inf_weight').value, savedAt:new Date().toISOString()};
-          try{ await saveInfo(); }catch(e){} r.page='prep'; this.recRender(); };
-        $('#infSkip').onclick=()=>{ r.page='prep'; this.recRender(); };
+          try{ await saveInfo(); }catch(e){} r.page='demo'; this.recRender(); };
+        $('#infSkip').onclick=()=>{ r.page='demo'; this.recRender(); };
         return;
       }
       if(r.page==='prep'){
@@ -3297,12 +3297,12 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       el.innerHTML=h;
       const boxes=[...el.querySelectorAll('.rec-list input[type=checkbox]')], nb=$('#recNext');
       if(nb && boxes.length){ const upd=()=>{ nb.disabled=!boxes.every(b=>b.checked); }; boxes.forEach(b=>b.onchange=upd); upd(); }
-      if(nb) nb.onclick=async()=>{ enableMotion(); /* iPhone 量手機角度要在按下按鈕當下取得允許，之後才能提醒手機有沒有仰 */ nb.disabled=true; nb.textContent='準備中…'; await this.selfUnlock(); r.page=r.first?'demo':'rest'; this.recRender(); };
+      if(nb) nb.onclick=async()=>{ enableMotion(); /* iPhone 量手機角度要在按下按鈕當下取得允許，之後才能提醒手機有沒有仰 */ nb.disabled=true; nb.textContent='準備中…'; await this.selfUnlock(); r.page=r.first?'setup':'rest'; this.recRender(); };   // 示範已移到準備頁前面（手機還拿在手上時看）
       const snd=$('#sndTest'); if(snd) snd.onclick=()=>{ metroTest(); $('#sndMsg').textContent='先高音（吸氣）、再低音（吐氣）。太小聲就按手機側邊的音量鍵調大，再按一次試聽；還是聽不到，檢查是不是開了靜音。'; };
       const why=$('#selfWhy'); if(why) why.onclick=()=>showInfo('為什麼這樣擺',`<ul><li>坐著量比站著準，站著身體會微微晃動（Romano et al., 2021）。</li><li>距離約 1.2 公尺：坐姿相機量呼吸的研究用這個距離（Massaroni et al., 2019）。</li><li>寬鬆衣服只會傳遞一部分胸壁動作（Massaroni et al., 2019）。</li><li>手放在大腿上，前臂會擋住肚子，量不到（本專題預錄試測）。</li><li><b>下胸</b>是劍突到最下面肋骨邊緣之間的一段，這是實驗室把胸壁分成上胸、下胸、肚子三區的方法（Ferrigno et al., 1994；嶺榮娟，2011）。鏡頭對準這一段，胸口和肚子在畫面裡才不會變形；相機會再自動檢查高度（本專題規定）。</li></ul>`);
       const q=$('#selfQuit'); if(q) q.onclick=()=>this.selfQuit();
-      if(r.page==='demo'){ say('先看圖。坐直，大腿和地面平行，手垂在身體兩側，不要放在大腿上。等一下要用右手找三個位置：劍突、肚臍、肋骨下緣。看懂了，按下面的按鈕。');
-        $('#demoOk').onclick=()=>{ r.page='setup'; this.recRender(); }; }
+      if(r.page==='demo'){ say('先看圖。坐直，大腿和地面平行，手垂在身體兩側，不要放在大腿上。等一下要用右手找三個位置：劍突、肚臍、肋骨下緣。看懂了，按下面的按鈕，再把手機放到腳架上。');
+        $('#demoOk').onclick=()=>{ r.page='prep'; this.recRender(); }; }
       if(r.page==='setup'){ const v=$('#setupVid'), cv=$('#setupOv');
         say('先站在手機前面看螢幕。把椅子搬到畫面中間那條白色直線上，椅子側面對著手機。手機要完全直立，右上角的泡泡進到小圓圈、變綠色。擺好了，按下面的按鈕，再去坐下。');
         openCam('environment').then(st=>{ v.srcObject=st; v.play().catch(()=>{}); }).catch(()=>{});
