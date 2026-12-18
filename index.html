@@ -1279,11 +1279,15 @@ function frontClear(md,mw,mh,sh,hp,f0,f1,antDir,k,L,maxS){
 }
 // 另外：肚子前緣比下胸前緣再凸出軀幹長度 15% 以上，坐姿的肚子不會這樣，視為量到手臂或大腿（本專題規定）
 // 靠鏡頭那一側的前臂往前伸（手腕比手肘前面超過軀幹長度的 25%），而且跨過肚子線的高度，代表手放在大腿上或伸到肚子前面，量到的會是手臂（2026-12-16 預錄：手放大腿上時藍點落在前臂；本專題規定）
-function armBlocks(P,useL,C,L,antDir){
+// 2026-12-19 修正：S3 手垂在身側，手肘剛好在肚子線高度、手往前垂到大腿，被誤判成擋住（看影片確認前臂在輪廓後面）。改成還要看前臂在肚子線高度的位置：要伸到下胸前緣往後 0.10×軀幹長以內，才算擋住（本專題規定）
+function armBlocks(P,useL,C,L,antDir,lcAnt){
   const e=useL?P.lel:P.rel, w=useL?P.lw:P.rw;
   if(!e||!w||e.v<0.3||w.v<0.3) return false;
   const fwd=(w.x-e.x)*antDir>0.25*L, spans=C.y>=Math.min(e.y,w.y)-0.05*L && C.y<=Math.max(e.y,w.y)+0.05*L;
-  return fwd && spans;
+  if(!(fwd && spans)) return false;
+  if(!isF(lcAnt)) return true;
+  const t=Math.max(0,Math.min(1,(C.y-e.y)/((w.y-e.y)||1e-6))), ax=e.x+(w.x-e.x)*t;   // 前臂在肚子線高度的位置
+  return (ax-C.x)*antDir > lcAnt-0.10*L;
 }
 // 大腿上緣保護：坐姿時髖部低、大腿抬高，肚子線放在肚臍高度常常剛好落在肚子和大腿的交界，量到的是大腿（2026-12-16 使用者實測 20:19：藍點在大腿上，慢、快呼吸次數和相位角都不對）
 // 做法：從下胸線往下一列一列看身體前緣到軀幹中線的距離；到了大腿，前緣會突然往前跳很多（或一路延伸到膝蓋、超出量測範圍）。
@@ -1317,10 +1321,10 @@ function measureSide(P,md,mw,mh,W){
     const post=band(md,mw,mh,C.x*k,C.y*k,hb,-antDir,maxS)/k;
     r[g.k]={ant, post, d:ant+post, C};
   }
-  if(!frontClear(md,mw,mh,sh,hp,REG[1].f,abF(REG[2].f),antDir,k,L,maxS) || armBlocks(P,useL,r.ab.C,L,antDir) || r.ab.ant-r.lc.ant>0.15*L) r.ab={ant:NaN, post:r.ab.post, d:NaN, C:r.ab.C, blocked:true};
+  if(!frontClear(md,mw,mh,sh,hp,REG[1].f,abF(REG[2].f),antDir,k,L,maxS) || armBlocks(P,useL,r.ab.C,L,antDir,r.lc.ant) || r.ab.ant-r.lc.ant>0.15*L) r.ab={ant:NaN, post:r.ab.post, d:NaN, C:r.ab.C, blocked:true};
   let r2=null;
   if(CUR_CAL){ r2={}; for(const g of REG){ const C=lerp(sh,hp,g.k==='ab'?abF(CUR_CAL.ab):CUR_CAL[g.k]); const ant=band(md,mw,mh,C.x*k,C.y*k,hb,antDir,maxS)/k, post=band(md,mw,mh,C.x*k,C.y*k,hb,-antDir,maxS)/k; r2[g.k]={ant,post,d:ant+post,C}; }
-    if(!frontClear(md,mw,mh,sh,hp,CUR_CAL.lc,abF(CUR_CAL.ab),antDir,k,L,maxS) || armBlocks(P,useL,r2.ab.C,L,antDir) || r2.ab.ant-r2.lc.ant>0.15*L) r2.ab={ant:NaN, post:r2.ab.post, d:NaN, C:r2.ab.C, blocked:true}; }
+    if(!frontClear(md,mw,mh,sh,hp,CUR_CAL.lc,abF(CUR_CAL.ab),antDir,k,L,maxS) || armBlocks(P,useL,r2.ab.C,L,antDir,r2.lc.ant) || r2.ab.ant-r2.lc.ant>0.15*L) r2.ab={ant:NaN, post:r2.ab.post, d:NaN, C:r2.ab.C, blocked:true}; }
   const contour=CONTOUR_F.map(f=>{ const C=lerp(sh,hp,f); return band(md,mw,mh,C.x*k,C.y*k,hb,-antDir,maxS)/k; });
   return {ok:true, L, r, r2, contour,
     st:{cva:Math.atan2(sh.y-ear.y,(ear.x-sh.x)*antDir)*deg, lean:Math.atan2((sh.x-hp.x)*antDir, hp.y-sh.y)*deg, headFwd:(ear.x-sh.x)*antDir/L*100},
