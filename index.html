@@ -3622,7 +3622,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
       </div>
       ${ch===null?'<p class="small res-up" style="margin:0 0 8px">肚子被手臂擋住，這次量不到胸口和肚子的比例和同步；下次手垂在身體兩側再測。</p>':''}
       ${ch!==null?`<div class="split res-split" role="img" aria-label="胸口 ${ch}%，肚子 ${100-ch}%"><i style="width:${ch}%;background:var(--chest-c)"></i><i style="width:${100-ch}%;background:var(--belly-c)"></i></div>`:''}
-      <table class="cmp res-cmp"><tr><th>三段比較</th><th>次／分</th><th>胸口</th><th>時間差</th></tr>${SELF_CONDS.map(c=>{ const q=C[c]&&(C[c].p2||C[c]); const qc=C[c]&&C[c].qc, flag=qc&&!qc.ok?'<small class="msg-bad" style="display:block;font-size:13px">'+(qc.why.includes('rate')?'沒跟上節拍':'肚子被擋住')+'</small>':''; return `<tr><td>${CSHORT[c]}${flag}</td><td>${q?fmt(q.rr,0):'—'}</td><td>${q&&isF(q.rcPct)?fmt(q.rcPct,0)+'%':'—'}</td><td>${q?fmt(q.phase,0)+'°':'—'}</td></tr>`; }).join('')}</table>
+      <table class="cmp res-cmp"><tr><th>三段比較</th><th>次／分</th><th>胸口</th><th>同步</th></tr>${SELF_CONDS.map(c=>{ const q=C[c]&&(C[c].p2||C[c]); const qc=C[c]&&C[c].qc, flag=qc&&!qc.ok?'<small class="msg-bad" style="display:block;font-size:13px">'+(qc.why.includes('rate')?'沒跟上節拍':'肚子被擋住')+'</small>':''; return `<tr><td>${CSHORT[c]}${flag}</td><td>${q?fmt(q.rr,0):'—'}</td><td>${q&&isF(q.rcPct)?fmt(q.rcPct,0)+'%':'—'}</td><td>${q?fmt(q.phase,0)+'°':'—'}</td></tr>`; }).join('')}</table>
       <div class="res-tools"><button class="btn" id="selfVid" type="button">查看軌跡</button><button class="btn" id="selfDl" type="button">存檔</button><button class="btn" id="selfWhy2" type="button">數字怎麼看</button></div>
       <p class="small res-up" id="upMsg">${UPLOAD.url&&CONSENT[sid]===true?'準備上傳…':'正在準備呼吸軌跡…'}</p>
       <p class="small res-note">描述胸廓動作，不是診斷。</p>
@@ -3653,7 +3653,7 @@ const EXP={ wz:{step:'method', method:null, subj:null, cond:null}, preset:null, 
     $('#selfWhy2').onclick=()=>{ showInfo('數字怎麼看',`<ul>
       <li><b>呼吸次數</b>：研究中健康運動族群坐著休息約 15.4 ± 3.5 次／分（Smyth et al., 2022）。只是參考，不判斷快慢。</li>
       <li><b>胸口和肚子的比例</b>：量的是側面輪廓的起伏，不是吸進多少空氣；還沒驗證，只描述、不判斷好壞。</li><li><b>分區</b>：下胸是劍突到最下面肋骨邊緣之間（Ferrigno et al., 1994）。錄影前有「找位置」時，量測線放在你用手指指出的位置，肚子那條在肚臍高度（呼吸帶研究的腹部帶也綁在肚臍；Chen et al., 2015）；手指定位的準確度還沒驗證。</li>
-      <li><b>同步</b>：表格裡的「時間差」用角度表示，0° 是完全一起動，超過 90° 是一個往外、一個往內。健康年輕人坐著自然呼吸的中位數約 22.6°（Chen et al., 2015）。</li>
+      <li><b>同步</b>：表格裡的「同步」是相位角：胸口和肚子誰先誰後，換算成角度，一次呼吸算 360°。0° 是完全一起動，超過 90° 是一個往外、一個往內。健康年輕人坐著自然呼吸的中位數約 22.6°（Chen et al., 2015）。</li>
       <li>有呼吸不舒服的情況，請找醫師或專業人員。</li></ul>
       <p><button class="btn" id="selfDel" style="width:100%">刪除這次結果（不能復原）</button></p>`);
       $('#selfDel').onclick=async()=>{ for(const c of SELF_CONDS){ const id=recId(sid,c); try{ await IDB.del('records',id); await IDB.del('blobs',id+'_cap'); await IDB.del('blobs',id+'_video'); }catch(e){} delete REC[id]; } hideInfo(); location.hash=''; }; };
